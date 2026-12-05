@@ -22,9 +22,10 @@ const ctx = buffer.getContext('2d');
 ctx.imageSmoothingEnabled = false;
 function resize() {
   const fit = Math.min(innerWidth / W, innerHeight / H);
-  const s = fit >= 2 ? Math.floor(fit * 2) / 2 : fit, k = Math.max(1, Math.ceil(s));
+  // fill the window: on a 16:9 screen there is no border at all
+  const s = fit, k = Math.max(1, Math.ceil(s));
   screen.width = W * k; screen.height = H * k;
-  screen.style.width = Math.floor(W * s) + 'px'; screen.style.height = Math.floor(H * s) + 'px';
+  screen.style.width = Math.round(W * s) + 'px'; screen.style.height = Math.round(H * s) + 'px';
   sctx.imageSmoothingEnabled = false;
 }
 addEventListener('resize', resize);
@@ -86,6 +87,11 @@ const WCLASS = {
   axe: { label: 'AXE', dur: 0.5, hitAt: 0.34, arc: 2.5, sweep: 2.6, st: 23, kb: 2.1, step: 18, ramp: 0.25, crush: true },
 };
 const frames = {};
+// the player is drawn as what they wear: body armour and whatever is on their head
+function myFrames() {
+  const k = G.p.armor + '|' + (G.p.head || '');
+  return frames['me:' + k] || (frames['me:' + k] = art.human({ ...art.LOOKS[ITEMS[G.p.armor].look], ...(G.p.head ? ITEMS[G.p.head].wear : {}) }));
+}
 for (const k in art.LOOKS) frames[k] = art.human(art.LOOKS[k]);
 const AREA = { rock: 'Gallows Rock', shore: 'The Drowned Shore', heath: 'The Grey Heath', wood: 'The Wolfwood', village: 'Mournstead', fen: 'The Grey Fen', chapel: 'Saint Ysolde\'s Chapel', roost: 'The Crow\'s Roost', crypt: 'Crypt of the Sworn' };
 const FOG = { rock: 0.4, shore: 0.3, heath: 0.14, wood: 0.26, village: 0.07, fen: 0.62, chapel: 0.5, roost: 0.16, crypt: 0.22 };
@@ -120,7 +126,7 @@ const weapon = () => ITEMS[G.p.weapon];
 const wcls = () => WCLASS[weapon().cls] || WCLASS.sword;
 const buff = (k) => !!(G.buff && G.buff[k] > 0);
 const damage = () => weapon().dmg * (buff('oil') ? 1.33 : 1) + G.p.str * 1.5;
-const armor = () => ITEMS[G.p.armor].def + (G.p.perks.oath ? 1 : 0) + (G.p.perks.ironskin ? 2 : 0) + (buff('bark') ? 4 : 0);
+const armor = () => ITEMS[G.p.armor].def + (G.p.head ? ITEMS[G.p.head].def : 0) + (G.p.perks.oath ? 1 : 0) + (G.p.perks.ironskin ? 2 : 0) + (buff('bark') ? 4 : 0);
 const xpNeed = (l = G.p.lvl) => Math.round(40 * Math.pow(l, 1.6));
 const hour = () => Math.floor(G.time / 60) % 24;
 const isNight = () => hour() >= 21 || hour() < 5;
@@ -155,7 +161,7 @@ const A = {
     audio.sfx[id === 'gold' ? 'coin' : 'pick']();
   },
   take(id, n = 1) { G.inv[id] = Math.max(0, (G.inv[id] || 0) - n); },
-  equip(id) { const it = ITEMS[id]; if (it.type === 'weapon') G.p.weapon = id; if (it.type === 'armor') G.p.armor = id; },
+  equip(id) { const it = ITEMS[id]; if (it.type === 'weapon') G.p.weapon = id; if (it.type === 'armor') G.p.armor = id; if (it.type === 'head') G.p.head = G.p.head === id ? null : id; },
   journal(q, text, state) {
     const isNew = !G.q[q];
     if (isNew) { G.q[q] = { state: 'active', log: [] }; G.qorder.unshift(q); }
@@ -647,7 +653,8 @@ function hurtPlayer(a, dmg, ang) {
     P.kx = Math.cos(ang) * 60; P.ky = Math.sin(ang) * 60;
     if (P.st > 0) { dmg = Math.round(dmg * 0.2); if (dmg < 1) return; } else { P.st = 0; P.blocking = false; floater('GUARD BROKEN', P.x, P.y - 22, BLOOD); }
   }
-  dmg = Math.max(1, Math.round(dmg - armor()));
+  // armour takes a share of every blow; the more of it, the less each extra point adds
+  dmg = Math.max(1, Math.round(dmg * 30 / (30 + armor() * 3.2)));
   G.p.hp -= dmg; P.hurtT = 0.25; P.inv = 0.45; P.atk = null;
   P.kx = Math.cos(ang) * 130; P.ky = Math.sin(ang) * 130;
   shake = Math.max(shake, 4); hitstop = 0.05; audio.sfx.hurt();
@@ -1102,7 +1109,7 @@ function updateMenu() {
     if (G.p.lp > 0) { G.p[STATS[menu.sel][0]]++; G.p.lp--; if (menu.sel === 1) G.p.hp += 10; audio.sfx.pick(); } else audio.sfx.deny();
   } else if (menu.tab === 1 && n) {
     const id = packList()[menu.sel], it = ITEMS[id];
-    if (it.type === 'weapon' || it.type === 'armor') { A.equip(id); audio.sfx.open(); }
+    if (it.type === 'weapon' || it.type === 'armor' || it.type === 'head') { A.equip(id); audio.sfx.open(); }
     else if (it.type === 'use' && (it.buff || G.p.hp < maxHp())) { consume(id); menu.sel = Math.min(menu.sel, packList().length - 1); }
     else audio.sfx.deny();
   }
@@ -1150,10 +1157,10 @@ function drawCraft() {
     drawText(ctx, `REQUIRES ${RANKS[r[1]]}`, rx, cy0 + 10, BLOOD);
     wrap('You are not yet good enough to attempt this. Make other things first; the trade teaches itself.', 124).forEach((ln, i) => drawText(ctx, ln, rx, cy0 + 24 + i * 8, '#5a5262'));
   } else {
-    const stat = it.type === 'weapon' ? `${(WCLASS[it.cls] || WCLASS.sword).label} · DAMAGE ${it.dmg} · REACH ${it.reach}` : it.type === 'armor' ? `ARMOUR ${it.def}` : it.buff ? `LASTS ${BUFFS[it.buff].dur} SECONDS` : it.heal ? `HEALS ${it.heal}` : 'MATERIAL';
+    const stat = it.type === 'weapon' ? `${(WCLASS[it.cls] || WCLASS.sword).label} · DAMAGE ${it.dmg} · REACH ${it.reach}` : it.type === 'armor' || it.type === 'head' ? `ARMOUR ${it.def}` : it.buff ? `LASTS ${BUFFS[it.buff].dur} SECONDS` : it.heal ? `HEALS ${it.heal}` : 'MATERIAL';
     drawText(ctx, stat, rx, cy0 + 10, BONE);
     // how it compares with what you carry
-    const cur = it.type === 'weapon' ? weapon().dmg : it.type === 'armor' ? ITEMS[G.p.armor].def : null, val = it.type === 'weapon' ? it.dmg : it.def;
+    const cur = it.type === 'weapon' ? weapon().dmg : it.type === 'armor' ? ITEMS[G.p.armor].def : it.type === 'head' ? (G.p.head ? ITEMS[G.p.head].def : 0) : null, val = it.type === 'weapon' ? it.dmg : it.def;
     if (cur !== null) drawText(ctx, val > cur ? `+${val - cur} OVER WHAT YOU CARRY` : val < cur ? `${val - cur} UNDER WHAT YOU CARRY` : 'EQUAL TO WHAT YOU CARRY', rx, cy0 + 19, val > cur ? '#9fc8a0' : DIM);
     wrap(it.desc || '', 124).slice(0, 4).forEach((ln, i) => drawText(ctx, ln, rx, cy0 + 31 + i * 8, DIM));
     drawText(ctx, 'NEEDS', rx, cy0 + 68, '#8a7a4a');
@@ -1351,14 +1358,14 @@ const bladeCol = () => (weapon().wood ? '#7a5a3a' : weapon().cold ? '#9fe8ff' : 
 function drawPlayer(cx, cy) {
   const x = Math.round(P.x - cx), y = Math.round(P.y - cy), dir = dirOf(P.aim);
   shadow(x, y, 10);
-  const fr = frames[ITEMS[G.p.armor].look][dir];
+  const fr = myFrames()[dir];
   let f = 0;
   if (P.moving && !P.atk) { const s = Math.floor(P.walkT * 9) % 4; f = fr.length === 3 ? [1, 0, 2, 0][s] : [1, 0, 1, 0][s]; }
   const img = fr[f];
   if (P.rollT > 0) {
     // a low, fast lunge: the body drops and leans into it, a short trail behind, back on its feet at the end
     const k = 1 - P.rollT / ROLL_T, horiz = Math.abs(P.rollDx) > Math.abs(P.rollDy);
-    const rf = frames[ITEMS[G.p.armor].look][horiz ? (P.rollDx < 0 ? 'left' : 'right') : (P.rollDy < 0 ? 'up' : 'down')];
+    const rf = myFrames()[horiz ? (P.rollDx < 0 ? 'left' : 'right') : (P.rollDy < 0 ? 'up' : 'down')];
     const im = rf[horiz ? 1 : 1 + (Math.floor(k * 4) % 2)];
     const low = Math.sin(Math.min(1, k * 1.25) * Math.PI), sq = 1 - 0.34 * low, lean = horiz ? Math.sign(P.rollDx) * 0.42 * low : 0;
     const sp = (0.45 + P.rollT / ROLL_T) * 15;
@@ -1673,7 +1680,7 @@ function drawMenu() {
       if (sel) drawText(ctx, G.p.lp ? '[SPACE] +1' : desc, x + 90, cy0 + 24 + i * 10, DIM);
     });
     const rx = x + 150;
-    [['HEALTH', `${Math.ceil(G.p.hp)} / ${maxHp()}`], ['STAMINA', maxSt()], ['DAMAGE', damage().toFixed(1)], ['ARMOUR', armor()], ['WEAPON', weapon().name], ['WEARING', ITEMS[G.p.armor].name]]
+    [['HEALTH', `${Math.ceil(G.p.hp)} / ${maxHp()}`], ['STAMINA', maxSt()], ['DAMAGE', damage().toFixed(1)], ['ARMOUR', armor()], ['WEAPON', weapon().name], ['WEARING', ITEMS[G.p.armor].name], ['HEAD', G.p.head ? ITEMS[G.p.head].name : '-']]
       .forEach(([a, b], i) => { drawText(ctx, a, rx, cy0 + i * 9, DIM); drawText(ctx, b, rx + 38, cy0 + i * 9, BONE); });
     const known = PERK_IDS.filter((p) => G.p.perks[p]).length;
     drawText(ctx, `PERKS LEARNED: ${known} / ${PERK_IDS.length}`, x + 10, cy0 + 64, known ? GOLD : DIM);
@@ -1681,7 +1688,7 @@ function drawMenu() {
   } else if (menu.tab === 1) {
     const list = packList(), top = clamp(menu.sel - 5, 0, Math.max(0, list.length - 11));
     list.slice(top, top + 11).forEach((id, j) => {
-      const i = top + j, it = ITEMS[id], sel = i === menu.sel, eq = G.p.weapon === id || G.p.armor === id; row(j, sel);
+      const i = top + j, it = ITEMS[id], sel = i === menu.sel, eq = G.p.weapon === id || G.p.armor === id || G.p.head === id; row(j, sel);
       ctx.drawImage(art.icon[it.icon], x + 9, cy0 + j * 10 - 1);
       drawText(ctx, it.name + (G.inv[id] > 1 ? ` X${G.inv[id]}` : ''), x + 21, cy0 + j * 10, sel ? '#ffffff' : BONE);
       if (eq) drawText(ctx, 'E', x + 131, cy0 + j * 10, GOLD, { align: 'right' });
@@ -1691,10 +1698,10 @@ function drawMenu() {
       const it = ITEMS[id], rx = x + 146;
       drawText(ctx, it.name, rx, cy0, GOLD);
       if (it.made) drawText(ctx, 'MADE BY YOUR HAND', rx, y + h - 22, '#8a7a4a');
-      const stat = it.type === 'weapon' ? `${(WCLASS[it.cls] || WCLASS.sword).label} · DAMAGE ${it.dmg} · REACH ${it.reach}` : it.type === 'armor' ? `ARMOUR ${it.def}` : it.type === 'use' ? (it.buff ? `LASTS ${BUFFS[it.buff].dur} SECONDS` : `HEALS ${it.heal}`) : it.type === 'mat' ? 'MATERIAL' : it.type === 'ammo' ? 'AMMUNITION' : '';
+      const stat = it.type === 'weapon' ? `${(WCLASS[it.cls] || WCLASS.sword).label} · DAMAGE ${it.dmg} · REACH ${it.reach}` : it.type === 'armor' || it.type === 'head' ? `ARMOUR ${it.def}` : it.type === 'use' ? (it.buff ? `LASTS ${BUFFS[it.buff].dur} SECONDS` : `HEALS ${it.heal}`) : it.type === 'mat' ? 'MATERIAL' : it.type === 'ammo' ? 'AMMUNITION' : '';
       if (stat) drawText(ctx, stat, rx, cy0 + 10, BONE);
       wrap(it.desc || '', 128).forEach((ln, i) => drawText(ctx, ln, rx, cy0 + 22 + i * 8, DIM));
-      const act = it.type === 'weapon' || it.type === 'armor' ? '[SPACE] EQUIP' : it.type === 'use' ? '[SPACE] USE' : '';
+      const act = it.type === 'head' ? (G.p.head === id ? '[SPACE] TAKE OFF' : '[SPACE] PUT ON') : it.type === 'weapon' || it.type === 'armor' ? '[SPACE] EQUIP' : it.type === 'use' ? '[SPACE] USE' : '';
       if (act) drawText(ctx, act, rx, y + h - 12, DIM);
     }
     drawText(ctx, `GOLD: ${G.inv.gold}`, x + 10, y + h - 12, GOLD);
@@ -1755,7 +1762,7 @@ function drawTitle() {
 const ground = world.buildGround();
 const lightC = art.canvas(W, H), lctx = lightC.getContext('2d');
 const vignette = art.canvas(W, H);
-(() => { const x = vignette.getContext('2d'), g = x.createRadialGradient(W / 2, H / 2, 60, W / 2, H / 2, 200); g.addColorStop(0, 'rgba(5,4,10,0)'); g.addColorStop(1, 'rgba(5,4,10,0.75)'); x.fillStyle = g; x.fillRect(0, 0, W, H); })();
+(() => { const x = vignette.getContext('2d'), g = x.createRadialGradient(W / 2, H / 2, H * 0.42, W / 2, H / 2, Math.hypot(W, H) * 0.56); g.addColorStop(0, 'rgba(5,4,10,0)'); g.addColorStop(1, 'rgba(5,4,10,0.42)'); x.fillStyle = g; x.fillRect(0, 0, W, H); })();
 const fogC = art.canvas(256, 128);
 (() => {
   const x = fogC.getContext('2d'), img = x.createImageData(256, 128), d = img.data;

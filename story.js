@@ -599,9 +599,9 @@ Object.assign(ITEMS, {
   blackaxe: { name: 'The Black Answer', icon: 'weapon', type: 'weapon', cls: 'axe', dmg: 40, reach: 23, made: true, desc: 'Hedda made the Argument. You made what ends it.' },
   tidelance: { name: 'Tide-lance', icon: 'weapon', type: 'weapon', cls: 'spear', dmg: 32, reach: 38, made: true, desc: 'Steel and drowned iron, shell-armoured to the grip. The sea\'s own spear.' },
   // made on the rack
-  wolfcoat: { name: 'Wolfhide coat', icon: 'armor', type: 'armor', def: 4, look: 'leather', made: true, desc: 'Cured hide with the fur left on. Warmer and tougher than a bought jerkin.' },
-  brigandine: { name: 'Boarhide brigandine', icon: 'armor', type: 'armor', def: 8, look: 'leather', made: true, desc: 'Boar leather riveted over iron plates. It turns more than mail does.' },
-  shellmail: { name: 'Shellmail', icon: 'armor', type: 'armor', def: 11, look: 'chain', made: true, desc: 'Crab plate on steel rings. You have become hard to open.' },
+  wolfcoat: { name: 'Wolfhide coat', icon: 'armor', type: 'armor', def: 4, look: 'wolfcoat', made: true, desc: 'Cured hide with the fur left on. Warmer and tougher than a bought jerkin.' },
+  brigandine: { name: 'Boarhide brigandine', icon: 'armor', type: 'armor', def: 8, look: 'brigandine', made: true, desc: 'Boar leather riveted over iron plates. It turns more than mail does.' },
+  shellmail: { name: 'Shellmail', icon: 'armor', type: 'armor', def: 11, look: 'shellmail', made: true, desc: 'Crab plate on steel rings. You have become hard to open.' },
   // brewed
   poultice: { name: 'Root poultice', icon: 'herb', type: 'use', heal: 60, made: true, desc: 'Three roots boiled down to one that works.' },
   elixir: { name: 'Black elixir', icon: 'potion', type: 'use', heal: 130, made: true, desc: 'Thick, cold, and it mends nearly anything.' },
@@ -616,6 +616,14 @@ Object.assign(ITEMS, {
   hornbow: { name: 'Horn bow', icon: 'bow', type: 'weapon', cls: 'bow', dmg: 17, reach: 15, made: true, desc: 'Ash backed with boar tusk and strung with spider silk. It outshoots anything Garrick owns.' },
   warbow: { name: 'Bone-backed warbow', icon: 'bow', type: 'weapon', cls: 'bow', dmg: 25, reach: 15, made: true, desc: 'It takes a grown back to draw. The dead helped make it and do not like facing it.' },
   arbalest: { name: 'Grey steel arbalest', icon: 'bow', type: 'weapon', cls: 'xbow', dmg: 40, reach: 15, made: true, desc: 'A steel prod on an ash tiller. One bolt, and the matter is usually closed.' },
+});
+Object.assign(ITEMS, {
+  cap: { name: 'Leather cap', icon: 'helm', type: 'head', def: 1, wear: { head: 'helm', metal: '#6a4a30', helmStyle: 'cap' }, desc: 'Boiled leather. It has turned one blow already, by the look of it.' },
+  kettle: { name: 'Kettle helm', icon: 'helm', type: 'head', def: 2, wear: { head: 'helm', metal: '#8a8f98', helmStyle: 'kettle' }, desc: 'A guard\'s iron hat with a wide brim. Arrows and rain run off it.' },
+  wolfhood: { name: 'Wolf-skull hood', icon: 'helm', type: 'head', def: 2, made: true, wear: { head: 'hood', hair: '#6e6e7a', helmStyle: 'wolf' }, desc: 'The pelt, the skull, the teeth. The pack looks twice before it comes at you.' },
+  ironhelm: { name: 'Fen-iron helm', icon: 'helm', type: 'head', def: 3, made: true, wear: { head: 'helm', metal: '#7a7a84' }, desc: 'A plain nasal helm, hammered out of your own bars.' },
+  greathelm: { name: 'Grey steel great helm', icon: 'helm', type: 'head', def: 4, made: true, wear: { head: 'helm', metal: '#a8b8c8', helmStyle: 'great' }, desc: 'A steel bucket with a slit to see by. Nothing much gets in.' },
+  shellhelm: { name: 'Crab-crest helm', icon: 'helm', type: 'head', def: 5, made: true, wear: { head: 'helm', metal: '#b06a5a', helmStyle: 'great' }, desc: 'Reef plate over steel. It looks like something that crawled out of the sea, which is fair.' },
 });
 export const BUFFS = { oil: { name: 'GALL OIL', dur: 100 }, bark: { name: 'IRONBARK', dur: 100 } };
 export const TRADES = {
@@ -635,6 +643,8 @@ export const RECIPES = [
   ['smith', 1, 'arrow', 12, { ingot: 1, wood: 1 }, 1],
   ['smith', 1, 'bolt', 10, { ingot: 1, wood: 1 }, 1],
   ['smith', 2, 'arbalest', 1, { steel: 2, wood: 2, silk: 2 }, 4],
+  ['smith', 1, 'ironhelm', 1, { ingot: 2, pelt: 1 }, 3],
+  ['smith', 2, 'greathelm', 1, { steel: 3, cured: 1 }, 4],
   ['smith', 2, 'steel', 1, { ingot: 2, coal: 1, saltiron: 1 }, 2],
   ['smith', 2, 'longsword', 1, { steel: 3, wood: 1, cured: 1 }, 4],
   ['smith', 2, 'bearded', 1, { steel: 3, wood: 2, cured: 1 }, 4],
@@ -649,6 +659,8 @@ export const RECIPES = [
   ['tanner', 1, 'wolfcoat', 1, { cured: 2, pelt: 2 }, 3],
   ['tanner', 1, 'hornbow', 1, { wood: 2, tusk: 2, silk: 1 }, 3],
   ['tanner', 2, 'warbow', 1, { wood: 3, cured: 2, silk: 3, bone: 3 }, 5],
+  ['tanner', 1, 'wolfhood', 1, { pelt: 2, bone: 1 }, 3],
+  ['tanner', 3, 'shellhelm', 1, { shell: 4, steel: 1, cured: 1 }, 5],
   ['tanner', 2, 'brigandine', 1, { cured: 4, ingot: 2, tusk: 2 }, 6],
   ['tanner', 3, 'shellmail', 1, { cured: 4, shell: 6, steel: 2 }, 6],
   ['alch', 1, 'poultice', 1, { herb: 3 }, 2],
@@ -678,9 +690,10 @@ NPCS.garrick.topics.push(
 NPCS.hedda.topics.unshift(
       trade('smith', 25, 'Hedda', 'Then stop looking at the blades and look at the fire. Bog iron comes out of the fen in rusty lumps; two lumps and a scoop of charcoal make one bar. Ruin a few. Everyone does.'),
       station('smith', 'Let me work at your anvil.', 'Hedda', 'Mind the tongs. They are older than you.'),
-      stock('coal', 12, 'Hedda'), stock('bolt', 14, 'Hedda', 8), sell('crossbow', 130, 'Hedda'),
+      stock('coal', 12, 'Hedda'), sell('kettle', 80, 'Hedda'), stock('bolt', 14, 'Hedda', 8), sell('crossbow', 130, 'Hedda'),
 );
 NPCS.mirna.topics.unshift(
       trade('alch', 25, 'Mirna', 'Roots mend. Glands burn. The pale ash the corpse-lights leave will do either, depending on what you boil it with. Stir sunwise, and do not taste as you go.'),
       station('alch', 'May I use your cauldron?', 'Mirna', 'Use it. Do not look into it.'),
 );
+NPCS.ysra.topics.unshift(sell('cap', 25, 'Ysra'));

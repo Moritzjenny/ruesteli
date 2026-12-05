@@ -77,7 +77,7 @@ function figure(L, dir, f) {
   const c = canvas(14, 21), x = c.getContext('2d'), p = pen(x), cl = (a, b) => x.clearRect(a, b, 1, 1), sh = shadeHex;
   const bare = L.head === 'bald' || L.head === 'skull', hc = bare ? L.skin : L.hair || '#3a3030', skin = L.skin, t = L.tunic, tr = L.trim || t;
   const metal = L.metal || '#8a8f98', legC = L.legs || t, boot = L.boots || '#2e2420', belt = L.belt || '#2a2018', eye = L.eye || sh(skin, 0.38);
-  const beard = L.beard, hood = L.head === 'hood', helm = L.head === 'helm', skull = L.head === 'skull';
+  const beard = L.beard, hood = L.head === 'hood', helm = L.head === 'helm', skull = L.head === 'skull', hs = L.helmStyle;
   if (dir !== 'side') {
     // legs or skirts
     if (L.robe) {
@@ -94,7 +94,7 @@ function figure(L, dir, f) {
     }
     // body
     p(4, 5, 7, 8, t); p(3, 5, 9, 2, t); p(3, 5, 9, 1, sh(t, 1.15)); p(9, 6, 2, 7, sh(t, 0.74)); p(4, 7, 1, 5, sh(t, 1.08));
-    if (dir === 'down') { p(6, 5, 3, 1, tr); p(7, 6, 1, 1, sh(tr, 0.8)); if (helm) { p(6, 6, 3, 5, tr); p(8, 6, 1, 5, sh(tr, 0.75)); } else p(6, 8, 1, 3, sh(t, 0.86)); }
+    if (dir === 'down') { p(6, 5, 3, 1, tr); p(7, 6, 1, 1, sh(tr, 0.8)); if (L.tabard) { p(6, 6, 3, 5, tr); p(8, 6, 1, 5, sh(tr, 0.75)); } else p(6, 8, 1, 3, sh(t, 0.86)); }
     else p(7, 6, 1, 5, sh(t, 0.8));
     p(4, 11, 7, 1, belt); if (dir === 'down') p(7, 11, 1, 1, L.buckle || '#9a8a5a');
     if (!L.robe) { p(4, 12, 7, 1, sh(t, 0.86)); p(9, 12, 2, 1, sh(t, 0.62)); }
@@ -102,23 +102,48 @@ function figure(L, dir, f) {
     const la = f === 1 ? 1 : f === 2 ? -1 : 0;
     p(2, 6 + la, 2, 5, sh(t, 0.94)); p(2, 6 + la, 1, 5, sh(t, 1.1)); p(2, 11 + la, 2, 2, skin);
     p(11, 6 - la, 2, 5, sh(t, 0.64)); p(11, 11 - la, 2, 2, sh(skin, 0.8));
+    // what is worn over the tunic
+    const arm = L.armor, back = dir === 'up';
+    if (arm === 'mail') {
+      for (let jj = 6; jj < 11; jj++) { for (let ii = 4; ii < 11; ii++) if ((ii + jj) % 2) p(ii, jj, 1, 1, sh(t, ii > 8 ? 0.58 : 0.8)); if (jj % 2) { p(2, jj + la, 2, 1, sh(t, 0.78)); p(11, jj - la, 2, 1, sh(t, 0.5)); } }
+      p(4, 12, 7, 1, sh(t, 0.7)); for (let ii = 4; ii < 11; ii += 2) p(ii, 12, 1, 1, t);
+    } else if (arm === 'fur') {
+      const fu = L.fur || '#8a8274';
+      p(3, 5, 9, 2, fu); p(9, 5, 3, 2, sh(fu, 0.7)); p(3, 5, 4, 1, sh(fu, 1.15)); for (const ii of [3, 5, 7]) p(ii, 7, 1, 1, fu); for (const ii of [9, 11]) p(ii, 7, 1, 1, sh(fu, 0.7));
+      p(4, 12, 7, 1, sh(fu, 0.85)); p(2, 10 + la, 2, 1, fu); p(11, 10 - la, 2, 1, sh(fu, 0.7));
+    } else if (arm === 'studs') {
+      const mt = L.metal2 || '#7a7a84', rv = L.stud || '#c8c0a8';
+      p(2, 5 + la, 2, 2, mt); p(2, 5 + la, 2, 1, sh(mt, 1.25)); p(11, 5 - la, 2, 2, sh(mt, 0.68));
+      for (const jj of [7, 9]) for (const ii of [5, 7, 9]) p(ii, jj, 1, 1, ii === 9 ? sh(rv, 0.7) : rv);
+      p(4, 6, 7, 1, sh(t, 0.7)); p(4, 12, 7, 1, sh(t, 0.62)); for (const ii of [5, 7, 9]) p(ii, 12, 1, 1, sh(rv, 0.8));
+    } else if (arm === 'shell') {
+      const sc = L.shellC || '#b06a5a';
+      p(1, 5 + la, 3, 3, sc); p(1, 5 + la, 3, 1, sh(sc, 1.22)); p(10, 5 - la, 3, 3, sh(sc, 0.66)); p(10, 5 - la, 3, 1, sh(sc, 0.85));
+      p(4, 6, 7, 2, sc); p(4, 6, 7, 1, sh(sc, 1.18)); p(4, 8, 7, 2, sh(sc, 0.85)); p(5, 10, 5, 1, sh(sc, 0.7)); p(9, 6, 2, 5, sh(sc, 0.6)); p(4, 8, 7, 1, sh(sc, 0.55)); p(4, 12, 7, 1, sh(sc, 0.6));
+    } else if (arm === 'leather') {
+      p(2, 5 + la, 2, 1, sh(tr, 0.8)); p(11, 5 - la, 2, 1, sh(tr, 0.6));
+      if (!back) for (let k = 0; k < 5; k++) p(9 - k, 6 + k, 1, 1, sh(tr, 0.62)); else for (let k = 0; k < 5; k++) p(5 + k, 6 + k, 1, 1, sh(tr, 0.62));
+      p(4, 9, 1, 1, sh(tr, 1.2)); p(4, 12, 7, 1, sh(tr, 0.7));
+    }
     // head
     if (hood) {
       p(4, 0, 7, 6, hc); cl(4, 0); cl(10, 0); p(8, 1, 3, 5, sh(hc, 0.75)); p(3, 5, 9, 2, hc); p(9, 5, 3, 2, sh(hc, 0.7)); p(5, 0, 3, 1, sh(hc, 1.2));
       if (dir === 'down') { p(6, 2, 3, 3, skin); p(6, 2, 3, 1, sh(skin, 0.45)); p(8, 3, 1, 2, sh(skin, 0.8)); if (beard) p(6, 4, 3, 1, beard); }
+      if (hs === 'wolf') { p(4, 0, 1, 1, hc); p(10, 0, 1, 1, sh(hc, 0.75)); if (dir === 'down') { p(5, 1, 5, 1, sh(hc, 1.25)); p(6, 2, 1, 1, '#e8e0c8'); p(8, 2, 1, 1, '#e8e0c8'); p(5, 1, 1, 1, '#0c0a10'); p(9, 1, 1, 1, '#0c0a10'); } }
     } else if (dir === 'down') {
       p(5, 0, 5, 5, skin); cl(5, 4); cl(9, 4); p(9, 2, 1, 2, sh(skin, 0.8));
-      if (helm) { p(5, 0, 5, 2, metal); p(4, 2, 7, 1, sh(metal, 0.66)); p(6, 0, 2, 1, sh(metal, 1.35)); p(9, 0, 1, 2, sh(metal, 0.7)); p(7, 3, 1, 1, metal); p(6, 3, 1, 1, eye); p(8, 3, 1, 1, eye); }
+      if (helm && hs === 'great') { p(5, 0, 5, 5, metal); p(9, 0, 1, 5, sh(metal, 0.62)); p(6, 0, 2, 1, sh(metal, 1.35)); p(5, 2, 5, 1, '#0c0a10'); p(7, 1, 1, 4, sh(metal, 0.78)); p(6, 4, 1, 1, sh(metal, 0.6)); p(8, 4, 1, 1, sh(metal, 0.6)); }
+      else if (helm) { p(5, 0, 5, 2, metal); if (hs !== 'cap') p(hs === 'kettle' ? 3 : 4, 2, hs === 'kettle' ? 9 : 7, 1, sh(metal, 0.66)); p(6, 0, 2, 1, sh(metal, 1.35)); p(9, 0, 1, 2, sh(metal, 0.7)); if (!hs) p(7, 3, 1, 1, metal); if (hs === 'cap') { p(5, 2, 1, 2, sh(metal, 0.8)); p(9, 2, 1, 2, sh(metal, 0.6)); } p(6, 3, 1, 1, eye); p(8, 3, 1, 1, eye); }
       else {
         if (!bare) { p(5, 0, 5, 2, hc); p(5, 2, 1, 1, hc); p(9, 2, 1, 1, sh(hc, 0.8)); p(6, 0, 2, 1, sh(hc, 1.25)); p(9, 0, 1, 2, sh(hc, 0.75)); }
         if (skull) { p(6, 2, 1, 2, '#0c0a10'); p(8, 2, 1, 2, '#0c0a10'); p(6, 4, 3, 1, sh(skin, 0.6)); p(7, 4, 1, 1, '#0c0a10'); }
         else { p(6, 2, 1, 1, eye); p(8, 2, 1, 1, eye); p(7, 4, 1, 1, sh(skin, 0.62)); }
       }
-      if (beard) { p(6, 3 + (helm ? 1 : 0), 3, 2 - (helm ? 1 : 0), beard); p(5, 3, 1, 1, beard); p(9, 3, 1, 1, sh(beard, 0.8)); }
+      if (beard && hs !== 'great') { p(6, 3 + (helm ? 1 : 0), 3, 2 - (helm ? 1 : 0), beard); p(5, 3, 1, 1, beard); p(9, 3, 1, 1, sh(beard, 0.8)); }
     } else {
       const top = helm ? metal : hc;
       p(5, 0, 5, 5, top); cl(5, 4); cl(9, 4); p(8, 0, 2, 4, sh(top, 0.76)); p(6, 0, 2, 1, sh(top, 1.2));
-      if (helm) { p(4, 2, 7, 1, sh(metal, 0.66)); p(6, 4, 3, 1, sh(skin, 0.75)); } else if (bare) p(6, 4, 3, 1, sh(skin, 0.8));
+      if (helm && hs === 'great') p(6, 4, 3, 1, sh(metal, 0.6)); else if (helm) { if (hs !== 'cap') p(hs === 'kettle' ? 3 : 4, 2, hs === 'kettle' ? 9 : 7, 1, sh(metal, 0.66)); p(6, 4, 3, 1, sh(skin, 0.75)); } else if (bare) p(6, 4, 3, 1, sh(skin, 0.8));
     }
     return c;
   }
@@ -137,13 +162,22 @@ function figure(L, dir, f) {
   if (hood) { p(4, 0, 6, 6, hc); cl(4, 0); cl(9, 0); p(4, 1, 2, 5, sh(hc, 0.72)); p(3, 5, 7, 2, hc); p(3, 5, 2, 2, sh(hc, 0.7)); p(8, 2, 2, 3, skin); p(8, 2, 2, 1, sh(skin, 0.5)); p(10, 3, 1, 1, skin); if (beard) p(8, 4, 2, 1, beard); }
   else {
     p(5, 0, 5, 5, skin); cl(5, 4); p(10, 3, 1, 1, skin);
-    if (helm) { p(5, 0, 5, 2, metal); p(4, 2, 7, 1, sh(metal, 0.66)); p(5, 3, 2, 2, sh(metal, 0.8)); p(7, 0, 2, 1, sh(metal, 1.35)); p(8, 3, 1, 1, eye); }
+    if (helm && hs === 'great') { p(5, 0, 5, 5, metal); p(5, 0, 2, 5, sh(metal, 0.66)); p(7, 0, 2, 1, sh(metal, 1.35)); p(8, 2, 2, 1, '#0c0a10'); x.clearRect(10, 3, 1, 1); }
+    else if (helm) { p(5, 0, 5, 2, metal); if (hs !== 'cap') p(hs === 'kettle' ? 3 : 4, 2, hs === 'kettle' ? 9 : 7, 1, sh(metal, 0.66)); p(5, 3, 2, 2, sh(metal, 0.8)); p(7, 0, 2, 1, sh(metal, 1.35)); p(8, 3, 1, 1, eye); }
     else {
       if (!bare) { p(5, 0, 5, 2, hc); p(5, 2, 2, 2, sh(hc, 0.78)); p(7, 0, 2, 1, sh(hc, 1.25)); } else p(5, 1, 2, 3, sh(skin, 0.8));
       p(8, 2, 1, skull ? 2 : 1, skull ? '#0c0a10' : eye); if (skull) p(8, 4, 2, 1, sh(skin, 0.6));
     }
-    if (beard) p(7, 3 + (helm ? 1 : 0), 3, 2 - (helm ? 1 : 0), beard);
+    if (beard && hs !== 'great') p(7, 3 + (helm ? 1 : 0), 3, 2 - (helm ? 1 : 0), beard);
   }
+  if (hs === 'wolf') { p(4, 0, 1, 1, hc); p(9, 1, 2, 1, sh(hc, 1.2)); p(10, 2, 1, 1, '#e8e0c8'); }
+  // armour, seen from the side
+  const am = L.armor;
+  if (am === 'mail') { for (let jj = 6; jj < 11; jj++) for (let ii = 4; ii < 9; ii++) if ((ii + jj) % 2) p(ii, jj, 1, 1, sh(t, ii < 5 ? 0.55 : 0.8)); }
+  else if (am === 'fur') { const fu = L.fur || '#8a8274'; p(4, 5, 5, 2, fu); p(4, 5, 2, 2, sh(fu, 0.7)); p(5, 7, 1, 1, fu); p(7, 7, 1, 1, fu); p(4, 12, 5, 1, sh(fu, 0.85)); }
+  else if (am === 'studs') { const mt = L.metal2 || '#7a7a84', rv = L.stud || '#c8c0a8'; p(ax - 1, 5, 4, 2, mt); p(ax - 1, 5, 4, 1, sh(mt, 1.25)); for (const jj of [8, 10]) p(5, jj, 1, 1, rv); p(4, 12, 5, 1, sh(t, 0.62)); }
+  else if (am === 'shell') { const sc = L.shellC || '#b06a5a'; p(ax - 1, 5, 4, 3, sc); p(ax - 1, 5, 4, 1, sh(sc, 1.22)); p(4, 8, 2, 3, sh(sc, 0.62)); p(4, 12, 5, 1, sh(sc, 0.6)); }
+  else if (am === 'leather') { p(ax, 5, 2, 1, sh(tr, 0.75)); p(4, 12, 5, 1, sh(tr, 0.7)); }
   return c;
 }
 export function human(L) {
@@ -153,15 +187,15 @@ export function human(L) {
 
 export const LOOKS = {
   rags: { head: 'hair', hair: '#4a3a2c', skin: '#d0a07a', tunic: '#6b5d4a', trim: '#574a3a', legs: '#453c36', boots: '#3a2c24' },
-  leather: { head: 'hair', hair: '#4a3a2c', skin: '#d0a07a', tunic: '#7a5230', trim: '#5a3a22', legs: '#3d3530', boots: '#2e2420' },
-  chain: { head: 'hair', hair: '#4a3a2c', skin: '#d0a07a', tunic: '#8a8f98', trim: '#6a2a2a', legs: '#3d3d46', boots: '#2e2420' },
-  garrick: { beard: '#5a4a3a', head: 'hood', hair: '#3f5238', skin: '#c89a78', tunic: '#4f5f3e', trim: '#3a4630', legs: '#4a3f33', boots: '#2e2420' },
-  brann: { beard: '#3a2c24', head: 'helm', skin: '#c89a78', tunic: '#6a2a2a', trim: '#8a8f98', legs: '#3d3d46', boots: '#2a2226' },
+  leather: { armor: 'leather', head: 'hair', hair: '#4a3a2c', skin: '#d0a07a', tunic: '#7a5230', trim: '#5a3a22', legs: '#3d3530', boots: '#2e2420' },
+  chain: { armor: 'mail', tabard: true, head: 'hair', hair: '#4a3a2c', skin: '#d0a07a', tunic: '#8a8f98', trim: '#6a2a2a', legs: '#3d3d46', boots: '#2e2420' },
+  garrick: { armor: 'fur', fur: '#6e6e7a', beard: '#5a4a3a', head: 'hood', hair: '#3f5238', skin: '#c89a78', tunic: '#4f5f3e', trim: '#3a4630', legs: '#4a3f33', boots: '#2e2420' },
+  brann: { armor: 'mail', tabard: true, beard: '#3a2c24', head: 'helm', skin: '#c89a78', tunic: '#6a2a2a', trim: '#8a8f98', legs: '#3d3d46', boots: '#2a2226' },
   osric: { beard: '#b8b4ac', head: 'hair', hair: '#b8b4ac', skin: '#d8b090', tunic: '#4a3458', trim: '#b8962e', robe: true },
   hedda: { head: 'hair', hair: '#9a4a2a', skin: '#d0a07a', tunic: '#5a4a3e', trim: '#3a2c24', legs: '#3d3530', boots: '#2e2420' },
   tobin: { beard: '#6a5a44', head: 'hair', hair: '#6a5a44', skin: '#d8a888', tunic: '#5d5a52', trim: '#4a4640', legs: '#3d3a36', boots: '#2e2420' },
   mirna: { head: 'hood', hair: '#3a2a44', skin: '#c8a890', tunic: '#3a2a44', trim: '#5a8a5a', robe: true },
-  varga: { head: 'hood', hair: '#1e1a22', skin: '#b88a6a', tunic: '#5a1e22', trim: '#1e1a22', legs: '#2a2630', boots: '#1e1a1e' },
+  varga: { armor: 'leather', head: 'hood', hair: '#1e1a22', skin: '#b88a6a', tunic: '#5a1e22', trim: '#1e1a22', legs: '#2a2630', boots: '#1e1a1e' },
   bandit: { beard: '#2a2220', head: 'hood', hair: '#4a3a2e', skin: '#b88a6a', tunic: '#4a4238', trim: '#33302a', legs: '#33302c', boots: '#221c1c' },
   archer: { head: 'hood', hair: '#3a4634', skin: '#b88a6a', tunic: '#3f4a38', trim: '#2c3428', legs: '#33302c', boots: '#221c1c' },
   woman: { head: 'hair', hair: '#7a6a3a', skin: '#d8a888', tunic: '#5a4a5a', trim: '#8a7a6a', robe: true },
@@ -217,29 +251,8 @@ function blob(x, circ, pal, seed, w, h) {
     x.fillStyle = col; x.fillRect(i, j, 1, 1);
   }
 }
-function makePine(v) {
-  const c = canvas(26, 46), x = c.getContext('2d'), p = pen(x);
-  p(11, 36, 4, 9, '#3a2a22'); p(13, 36, 2, 9, '#2a1e1a'); p(10, 44, 6, 1, INK);
-  const pal = v ? ['#101c18', '#1b3226', '#24412f', '#30523a'] : ['#0f1a17', '#172b22', '#20392b', '#2b4a35'];
-  for (let y = 1; y < 38; y++) {
-    const tier = Math.floor((y - 1) / 9), ty = (y - 1) % 9;
-    const hw = Math.min(12, 2 + ty * 0.95 + tier * 2.2), l = Math.ceil(13 - hw), r = Math.floor(13 + hw);
-    for (let i = l; i < r; i++) {
-      const edge = i === l || i === r - 1 || ty === 8, k = (i - 13) / hw;
-      let col = edge ? pal[0] : k < -0.3 ? pal[3] : k < 0.25 ? pal[2] : pal[1];
-      if (!edge && hash(i, y, v + 11) < 0.18) col = pal[1];
-      p(i, y, 1, 1, col);
-    }
-  }
-  return c;
-}
-function makeOak() {
-  const c = canvas(32, 46), x = c.getContext('2d'), p = pen(x);
-  p(13, 28, 6, 15, '#3f2f26'); p(16, 28, 3, 15, '#2c201c'); p(11, 41, 10, 2, '#3f2f26'); p(10, 43, 12, 1, INK);
-  blob(x, [[16, 13, 12], [7.5, 21, 7.5], [24.5, 21, 7.5], [16, 24, 9.5]],
-    { o: '#111b17', d: '#1c3025', m: '#28442f', l: '#36573a', h: '#4b6e45' }, 5, 32, 36);
-  return c;
-}
+function makePine(v) { return makePineV(v ? 4 : 3, 4, false); }
+function makeOak() { return makeOakV(5, { d: '#1c3025', m: '#28442f', l: '#36573a', h: '#4b6e45' }, [[16, 13, 12], [7.5, 21, 7.5], [24.5, 21, 7.5], [16, 24, 9.5]]); }
 function makeDeadTree() {
   const c = canvas(26, 40), x = c.getContext('2d'), p = pen(x, 1);
   const a = '#4a423c', b = '#322c2a';
@@ -257,15 +270,47 @@ function makeRock(big) {
   return c;
 }
 function makeBush(w, h, circ) {
-  const c = canvas(w, h), x = c.getContext('2d');
-  blob(x, circ, { o: '#111b17', d: '#1c3025', m: '#284230', l: '#35553a', h: '#46683f' }, 13, w, h);
+  const c = canvas(w, h), x = c.getContext('2d'), p = pen(x);
+  foliage(x, w, h, leafClumps(circ, 13, 0.62), { d: '#1c3025', m: '#284230', l: '#35553a', h: '#46683f' }, 13);
+  // a few twigs and the odd berry
+  for (let i = 0; i < w; i += 3) if (hash(i, w, 5) < 0.3) p(i, h - 1 - Math.floor(hash(i, h, 6) * 2), 1, 2, '#2a1e1a');
+  if (w > 20) for (let k = 0; k < 6; k++) p(3 + Math.floor(hash(k, 1, 77) * (w - 6)), 4 + Math.floor(hash(k, 2, 77) * (h - 9)), 1, 1, '#7a2a34');
   return c;
 }
+// Foliage is built from overlapping clumps of leaves, each lit from the upper left and shadowed underneath,
+// with a ragged edge, so a crown reads as masses of leaves rather than one smooth ball.
+function leafClumps(circ, seed, k = 0.55) {
+  const out = [];
+  circ.forEach(([cx, cy, r], n) => {
+    const m = Math.max(3, Math.round(r * 0.7));
+    for (let i = 0; i < m; i++) {
+      const a = i / m * 6.283 + hash(n, i, seed) * 1.2, d = r * (0.25 + 0.4 * hash(i, n, seed + 1));
+      out.push([cx + Math.cos(a) * d, cy + Math.sin(a) * d * 0.8, r * (k - 0.12 + 0.24 * hash(i, n, seed + 2))]);
+    }
+    out.push([cx, cy - r * 0.2, r * k]);
+  });
+  return out.sort((p, q) => p[1] - q[1]);
+}
+function foliage(x, w, h, clumps, pal, seed) {
+  const deep = shadeHex(pal.d, 0.66), top = shadeHex(pal.h, 1.16);
+  for (const [cx, cy, r] of clumps) {
+    for (let j = Math.floor(cy - r - 1); j <= cy + r + 1; j++) for (let i = Math.floor(cx - r - 1); i <= cx + r + 1; i++) {
+      if (i < 0 || j < 0 || i >= w || j >= h) continue;
+      const d = Math.hypot(i + 0.5 - cx, (j + 0.5 - cy) * 1.15) + (hash(i, j, seed) - 0.5) * 1.5;
+      if (d > r) continue;
+      const L = ((i - cx) * 0.55 + (j - cy) * 0.95) / r + (hash(i >> 1, j, seed + 3) - 0.5) * 0.55;
+      let col = L < -0.62 ? top : L < -0.3 ? pal.h : L < 0.08 ? pal.l : L < 0.5 ? pal.m : pal.d;
+      if (d > r - 1.3 && j > cy + r * 0.25) col = deep;
+      x.fillStyle = col; x.fillRect(i, j, 1, 1);
+    }
+  }
+}
 function makeReeds() {
-  const c = canvas(12, 16), x = c.getContext('2d'), p = pen(x);
-  [[1, 6], [3, 2], [5, 5], [7, 1], [9, 4], [10, 8]].forEach(([i, t], k) => {
-    p(i, t, 1, 16 - t, k % 2 ? '#56663e' : '#6c7648');
-    if (k % 2) p(i, t, 1, 3, '#4a3426');
+  const c = canvas(14, 18), x = c.getContext('2d'), p = pen(x);
+  [[1, 8, -1], [3, 3, 0], [5, 6, 1], [7, 1, 0], [9, 5, -1], [11, 9, 1], [12, 4, 0]].forEach(([i, t, lean], k) => {
+    const col = ['#56663e', '#6c7648', '#4a5a38'][k % 3], mid = Math.floor((18 + t) / 2);
+    p(i, mid, 1, 18 - mid, col); p(i + lean, t, 1, mid - t, col); p(i + lean, t, 1, 1, shadeHex(col, 1.25));
+    if (k % 3 === 1) { p(i + lean, t, 1, 4, '#4a3426'); p(i + lean, t, 1, 1, '#6a4a34'); }
   });
   return c;
 }
@@ -415,11 +460,11 @@ export const icon = {
 
 // ================================================================ second pass: more beasts, grimmer scenery
 Object.assign(LOOKS, {
-  brute: { head: 'helm', metal: '#4a4c54', skin: '#a87a5a', tunic: '#3a2a26', trim: '#5a1e22', legs: '#2a2426', boots: '#1a1416' },
+  brute: { armor: 'studs', helmStyle: 'kettle', head: 'helm', metal: '#4a4c54', skin: '#a87a5a', tunic: '#3a2a26', trim: '#5a1e22', legs: '#2a2426', boots: '#1a1416' },
   cutthroat: { head: 'hood', hair: '#2a1e22', skin: '#b08060', tunic: '#3a3036', trim: '#6a1e22', legs: '#2a2630', boots: '#1a1418' },
   poacher: { head: 'hood', hair: '#4a4030', skin: '#b08060', tunic: '#4a4634', trim: '#33301e', legs: '#33302c', boots: '#221c1c' },
   ghoul: { head: 'bald', skin: '#a8a094', eye: '#7a1418', tunic: '#3a3234', trim: '#2a2224', legs: '#3a3234', boots: '#a8a094' },
-  knight: { head: 'helm', metal: '#6a7078', skin: '#d4cdb8', eye: '#0c0a10', tunic: '#4a5058', trim: '#2a4a5a', legs: '#4a5058', boots: '#33383e' },
+  knight: { armor: 'mail', helmStyle: 'great', head: 'helm', metal: '#6a7078', skin: '#d4cdb8', eye: '#0c0a10', tunic: '#4a5058', trim: '#2a4a5a', legs: '#4a5058', boots: '#33383e' },
   bonebow: { head: 'skull', skin: '#c8c0a8', eye: '#0c0a10', tunic: '#5a4a3a', trim: '#2a2630', legs: '#a8a08a', boots: '#c8c0a8' },
   hag: { head: 'hood', hair: '#2a3626', skin: '#8a9a7a', eye: '#d8e060', tunic: '#2a3626', trim: '#5a4a2a', robe: true },
   wrecker: { head: 'hood', hair: '#2a3a40', skin: '#b08a70', tunic: '#34464a', trim: '#8a7a4a', legs: '#2a3034', boots: '#1e2226' },
@@ -428,7 +473,7 @@ Object.assign(LOOKS, {
   ysra: { head: 'hood', hair: '#6a3a4a', skin: '#b88a6a', tunic: '#6a3a4a', trim: '#b8962e', robe: true },
   ansa: { head: 'hood', hair: '#b8b4ac', skin: '#d8b8a0', tunic: '#8a8880', trim: '#4a4640', robe: true },
   bera: { head: 'hair', hair: '#a8a49c', skin: '#c8a088', tunic: '#4a4a3a', trim: '#33332a', robe: true },
-  wat: { beard: '#6a5038', head: 'helm', skin: '#c89a78', tunic: '#6a2a2a', trim: '#8a8f98', legs: '#3d3d46', boots: '#2a2226' },
+  wat: { armor: 'leather', tabard: true, helmStyle: 'kettle', beard: '#6a5038', head: 'helm', skin: '#c89a78', tunic: '#6a2a2a', trim: '#8a8f98', legs: '#3d3d46', boots: '#2a2226' },
   edda: { head: 'hair', hair: '#8a5a3a', skin: '#c8a088', tunic: '#3a4a5a', trim: '#8a8f98', legs: '#33383e', boots: '#2a2226' },
   corm: { beard: '#8a8a8a', head: 'hood', hair: '#33383e', skin: '#a88a78', tunic: '#33383e', trim: '#22262a', robe: true },
   sentryw: { head: 'hair', hair: '#2a1e1a', skin: '#b88a6a', tunic: '#4a4238', trim: '#6a1e22', legs: '#33302c', boots: '#221c1c' },
@@ -478,26 +523,43 @@ export const beast = {
 };
 
 function makePineV(seed, tiers, ragged) {
-  const top = 2 + tiers * 9, c = canvas(26, top + 10), x = c.getContext('2d'), p = pen(x);
-  p(11, top - 2, 4, 11, '#33251f'); p(13, top - 2, 2, 11, '#231917'); p(10, top + 8, 6, 1, INK);
-  const pal = [['#0d1614', '#15261e', '#1c3327', '#274330'], ['#0f1811', '#1a2a1a', '#243820', '#2f4628'], ['#0e1318', '#172724', '#1e342c', '#274234']][seed % 3];
-  for (let y = 1; y < top; y++) {
-    const tier = Math.floor((y - 1) / 9), ty = (y - 1) % 9, thin = ragged && hash(tier, seed, 3) < 0.45 ? 2.5 : 0;
-    const hw = Math.max(1, Math.min(12, 2 + ty * 0.95 + tier * 2.2 - thin)), l = Math.ceil(13 - hw), r = Math.floor(13 + hw);
-    for (let i = l; i < r; i++) {
-      if (ragged && hash(i >> 1, y >> 1, seed + 40) < 0.14) { if (Math.abs(i - 13) < 2) p(i, y, 1, 1, '#33251f'); continue; }
-      const edge = i === l || i === r - 1 || ty === 8, k = (i - 13) / hw;
-      let col = edge ? pal[0] : k < -0.3 ? pal[3] : k < 0.25 ? pal[2] : pal[1];
-      if (!edge && hash(i, y, seed + 11) < 0.2) col = pal[1];
-      p(i, y, 1, 1, col);
+  const top = 3 + tiers * 8, c = canvas(28, top + 10), x = c.getContext('2d'), p = pen(x);
+  // trunk, with a flare at the root
+  p(12, top - 6, 4, 15, '#33251f'); p(14, top - 6, 2, 15, '#231917'); p(11, top + 7, 6, 2, '#33251f'); p(15, top + 7, 2, 2, '#231917'); p(12, top - 2, 1, 5, '#4a382c');
+  const pal = [['#0b1412', '#13241c', '#1b3327', '#274632', '#345a3c'], ['#0d1610', '#182818', '#223a20', '#2f4c2a', '#3e6034'], ['#0c1116', '#152522', '#1d352d', '#274638', '#325a48'],
+    ['#0e1814', '#16291f', '#1f3a2a', '#2b4d35', '#3a6340'], ['#0c1513', '#142620', '#1c372b', '#284a38', '#365e44']][seed % 5];
+  p(13, 0, 2, 3, pal[2]); p(13, 0, 1, 2, pal[3]);
+  // each tier is a skirt of drooping boughs: ragged at the tips, lit on the left shoulder, dark where the next tier overhangs it
+  for (let tr = 0; tr < tiers; tr++) {
+    const y0 = 2 + tr * 8 - (tr ? 2 : 0), rows = 10, wMax = Math.min(13, 4.5 + tr * 2.4 - (ragged && hash(tr, seed, 3) < 0.4 ? 2 : 0));
+    for (let ry = 0; ry < rows; ry++) {
+      const y = y0 + ry, hw = 1 + (wMax - 1) * Math.pow(ry / (rows - 1), 0.8);
+      for (let i = Math.floor(14 - hw - 1); i <= 14 + hw + 1; i++) {
+        const dx = i + 0.5 - 14, e = Math.abs(dx) - hw + (hash(i, y, seed + 5) - 0.5) * 1.6;
+        if (e > 0) continue;
+        // the lowest rows break up into separate hanging tips
+        if (ry >= rows - 2 && (i + tr + (ry === rows - 1 ? 1 : 0)) % 3 === 0) continue;
+        if (ragged && hash(i >> 1, y >> 1, seed + 40) < 0.1) continue;
+        const k = dx / hw, n = hash(i, y >> 1, seed + 11);
+        let col = ry < 2 && tr ? pal[0] : k < -0.45 ? (n < 0.35 ? pal[4] : pal[3]) : k < 0.1 ? (n < 0.3 ? pal[3] : pal[2]) : k < 0.6 ? (n < 0.25 ? pal[2] : pal[1]) : pal[1];
+        if (ry >= rows - 2) col = k < 0 ? pal[2] : pal[0];
+        if (e > -1.1 && k > 0.2) col = pal[0];
+        p(i, y, 1, 1, col);
+      }
     }
   }
   return c;
 }
 function makeOakV(seed, pal, circ) {
   const c = canvas(32, 46), x = c.getContext('2d'), p = pen(x);
-  p(13, 28, 6, 15, '#3a2b23'); p(16, 28, 3, 15, '#281d19'); p(11, 41, 10, 2, '#3a2b23'); p(10, 43, 12, 1, INK); p(15, 31, 1, 4, '#1c1412');
-  blob(x, circ, pal, seed, 32, 36);
+  // a leaning trunk with roots and two limbs reaching up into the crown
+  p(13, 26, 6, 17, '#3a2b23'); p(16, 26, 3, 17, '#281d19'); p(13, 30, 1, 9, '#4e3c30'); p(15, 31, 1, 5, '#1c1412');
+  p(11, 41, 3, 2, '#3a2b23'); p(18, 41, 4, 2, '#281d19'); p(10, 43, 2, 1, '#3a2b23'); p(21, 43, 2, 1, '#281d19');
+  for (let i = 0; i < 6; i++) { p(12 - i, 27 - i, 2, 1, '#3a2b23'); p(19 + i, 26 - i, 2, 1, '#281d19'); }
+  foliage(x, 32, 38, leafClumps(circ, seed), pal, seed);
+  // sky showing through, and a limb or two
+  for (let k = 0; k < 5; k++) { const hx = 6 + Math.floor(hash(k, seed, 61) * 20), hy = 10 + Math.floor(hash(k, seed, 62) * 16); x.clearRect(hx, hy, 1 + (k % 2), 1); }
+  p(15, 22, 1, 4, '#281d19'); p(11, 20, 1, 2, '#33251f');
   return c;
 }
 function hanging(p, x, y) { p(x, y, 1, 4, '#8a7a5a'); p(x - 1, y + 4, 3, 3, '#8a8478'); p(x - 1, y + 7, 3, 6, '#4a3a34'); p(x - 2, y + 8, 1, 4, '#4a3a34'); p(x + 2, y + 8, 1, 4, '#4a3a34'); p(x - 1, y + 13, 1, 4, '#3a3030'); p(x + 1, y + 13, 1, 4, '#3a3030'); }
@@ -585,4 +647,13 @@ Object.assign(prop, {
 Object.assign(icon, {
   bow: sprite(['..bb....', '.b..s...', 'b....s..', 'b.....s.', 'b....s..', '.b..s...', '..bb....'], { b: '#8a6a4a', s: '#c8c0a8' }),
   arrow: sprite(['......ww', '.....sw.', '....s...', '...s....', 'f.s.....', 'ff......', '.f......'], { w: '#cfd6dc', s: '#8a6a4a', f: '#c8c0a8' }),
+});
+
+Object.assign(LOOKS, {
+  wolfcoat: { armor: 'fur', fur: '#7a7a86', head: 'hair', hair: '#4a3a2c', skin: '#d0a07a', tunic: '#5a4a3c', trim: '#3a2c22', legs: '#3d3530', boots: '#2e2420' },
+  brigandine: { armor: 'studs', head: 'hair', hair: '#4a3a2c', skin: '#d0a07a', tunic: '#5a3a26', trim: '#3a2418', legs: '#3a3230', boots: '#241c1a' },
+  shellmail: { armor: 'shell', head: 'hair', hair: '#4a3a2c', skin: '#d0a07a', tunic: '#6a7078', trim: '#3a4048', legs: '#3d3d46', boots: '#2a2226' },
+});
+Object.assign(icon, {
+  helm: sprite(['..mmmm..', '.mMMMMm.', 'mMMMMMMm', 'mMMMMMMm', 'dddddddd', '.m.dd.m.', '.m....m.'], { m: '#6a6e78', M: '#9a9ea8', d: '#3a3c44' }),
 });
