@@ -736,7 +736,7 @@ function updatePlayer(dt) {
       const cost = G.p.perks.wolfstep ? 13 : 20;
       if (P.st >= cost) {
         const a = ix || iy ? Math.atan2(iy, ix) : P.aim;
-        P.rollT = ROLL_T; P.rollDx = Math.cos(a); P.rollDy = Math.sin(a); P.st -= cost; P.stDelay = 0.5; P.blocking = false; audio.sfx.roll();
+        P.rollT = ROLL_T; P.rollDx = Math.cos(a); P.rollDy = Math.sin(a); P.st -= cost; P.stDelay = 0.5; P.blocking = false; audio.sfx.roll(); burst(P.x, P.y, 6, { sp: 34, life: 0.35, c: ['#6a6258', '#8a8274'] });
         burst(P.x, P.y, 4, { sp: 25, life: 0.35, c: '#6a6258' });
       } else stFlash = 0.3;
     } else if (input.hit('potion')) usePotion();
@@ -1356,8 +1356,20 @@ function drawPlayer(cx, cy) {
   if (P.moving && !P.atk) { const s = Math.floor(P.walkT * 9) % 4; f = fr.length === 3 ? [1, 0, 2, 0][s] : [1, 0, 1, 0][s]; }
   const img = fr[f];
   if (P.rollT > 0) {
-    const k = 1 - P.rollT / ROLL_T;
-    ctx.save(); ctx.translate(x, y - 10); ctx.rotate(k * Math.PI * 2 * (P.rollDx < 0 ? -1 : 1)); ctx.drawImage(img, -7, -10); ctx.restore();
+    // a low, fast lunge: the body drops and leans into it, a short trail behind, back on its feet at the end
+    const k = 1 - P.rollT / ROLL_T, horiz = Math.abs(P.rollDx) > Math.abs(P.rollDy);
+    const rf = frames[ITEMS[G.p.armor].look][horiz ? (P.rollDx < 0 ? 'left' : 'right') : (P.rollDy < 0 ? 'up' : 'down')];
+    const im = rf[horiz ? 1 : 1 + (Math.floor(k * 4) % 2)];
+    const low = Math.sin(Math.min(1, k * 1.25) * Math.PI), sq = 1 - 0.34 * low, lean = horiz ? Math.sign(P.rollDx) * 0.42 * low : 0;
+    const sp = (0.45 + P.rollT / ROLL_T) * 15;
+    for (let n = 3; n >= 0; n--) {
+      const ox = Math.round(-P.rollDx * sp * n * 0.55), oy = Math.round(-P.rollDy * sp * n * 0.55);
+      ctx.save(); ctx.translate(x + ox, y + oy); ctx.rotate(lean); ctx.scale(1, sq);
+      ctx.globalAlpha = n ? 0.26 - n * 0.06 : 1;
+      ctx.drawImage(n ? art.tinted(im, '#aeb6c4') : im, -7, -20);
+      ctx.restore();
+    }
+    ctx.globalAlpha = 1;
     return;
   }
   const len = weapon().reach - 7, wk = ['spear', 'axe', 'bow', 'xbow'].includes(weapon().cls) ? weapon().cls : null;
