@@ -1,28 +1,29 @@
 <!DOCTYPE html>
-<html lang="de">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
-  <meta name="theme-color" content="#14101c">
+  <meta name="theme-color" content="#07060a">
   <title>Rüesteli</title>
   <style>
-    html, body { margin: 0; height: 100%; background: #14101c; overflow: hidden; }
+    html, body { margin: 0; height: 100%; background: #07060a; overflow: hidden; }
     body { display: flex; align-items: center; justify-content: center; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
     canvas { image-rendering: pixelated; image-rendering: crisp-edges; touch-action: none; }
     .touch-only { display: none; }
     body.touch .touch-only { display: grid; }
-    .pad, .btns { position: fixed; bottom: max(16px, env(safe-area-inset-bottom)); gap: 4px; touch-action: none; }
-    .pad { left: max(16px, env(safe-area-inset-left)); grid-template: repeat(3, 46px) / repeat(3, 46px); }
-    .btns { right: max(16px, env(safe-area-inset-right)); grid-template-columns: 58px 58px; align-items: end; gap: 12px; }
-    .pad button, .btns button {
-      border: 2px solid rgba(59,43,42,.8); background: rgba(246,234,210,.55); color: #3b2b2a;
-      font: bold 18px monospace; border-radius: 10px; padding: 0; touch-action: none;
+    .pad, .btns { position: fixed; bottom: max(14px, env(safe-area-inset-bottom)); gap: 4px; touch-action: none; }
+    .pad { left: max(14px, env(safe-area-inset-left)); grid-template: repeat(3, 44px) / repeat(3, 44px); }
+    .btns { right: max(14px, env(safe-area-inset-right)); grid-template: repeat(2, 50px) / repeat(3, 50px); gap: 8px; }
+    button {
+      border: 2px solid rgba(107,90,58,.8); background: rgba(21,17,26,.55); color: #d8cfc0;
+      font: bold 11px monospace; border-radius: 10px; padding: 0; touch-action: none;
     }
-    .btns button { width: 58px; height: 58px; border-radius: 50%; }
-    .btns .a { margin-bottom: 26px; background: rgba(232,128,108,.7); }
-    button.on { background: rgba(255,248,224,.9) !important; }
+    .btns button { border-radius: 50%; }
+    .btns .atk { background: rgba(168,50,58,.6); }
+    button.on { background: rgba(216,176,64,.7) !important; }
     .pad .u { grid-area: 1 / 2; } .pad .l { grid-area: 2 / 1; } .pad .r { grid-area: 2 / 3; } .pad .d { grid-area: 3 / 2; }
-    .mute { position: fixed; top: 8px; right: 8px; width: 34px; height: 34px; border-radius: 8px; opacity: .6; }
+    .top { position: fixed; top: 6px; left: 50%; transform: translateX(-50%); grid-auto-flow: column; gap: 6px; }
+    .top button { width: 44px; height: 26px; opacity: .7; }
   </style>
 </head>
 <body>
@@ -34,10 +35,17 @@
     <button class="d" data-k="down">▼</button>
   </div>
   <div class="btns touch-only">
-    <button class="b" data-k="alt">B</button>
-    <button class="a" data-k="act">A</button>
+    <button data-k="potion">HEAL</button>
+    <button data-k="use">USE</button>
+    <button data-k="block">BLOCK</button>
+    <button data-k="back">BACK</button>
+    <button data-k="roll">ROLL</button>
+    <button class="atk" data-k="act">HIT</button>
   </div>
-  <button class="mute touch-only" data-k="mute">♪</button>
+  <div class="top touch-only">
+    <button data-k="menu">MENU</button>
+    <button data-k="mute">♪</button>
+  </div>
   <script type="module" src="main.js"></script>
   <!-- build __VERSION__ -->
 </body>
