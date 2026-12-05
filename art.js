@@ -384,3 +384,134 @@ export const icon = {
   crate: sprite(['bbbbbbbb', 'bBBdBBBb', 'bBBdBBBb', 'bddddddb', 'bBBdBBBb', 'bBBdBBBb', 'bbbbbbbb'], { b: '#3a2c22', B: '#6e5840', d: '#4a3a2c' }),
   scroll: sprite(['.pppppp.', 'p.pppp.p', '.pkkkkp.', '.pppppp.', '.pkkkpp.', '.pppppp.', 'p.pppp.p'], { p: '#c8b890', k: '#4a3a2c' }),
 };
+
+// ================================================================ second pass: more beasts, grimmer scenery
+Object.assign(LOOKS, {
+  brute: { head: 'helm', metal: '#4a4c54', skin: '#a87a5a', tunic: '#3a2a26', trim: '#5a1e22', legs: '#2a2426', boots: '#1a1416' },
+  cutthroat: { head: 'hood', hair: '#2a1e22', skin: '#b08060', tunic: '#3a3036', trim: '#6a1e22', legs: '#2a2630', boots: '#1a1418' },
+  poacher: { head: 'hood', hair: '#4a4030', skin: '#b08060', tunic: '#4a4634', trim: '#33301e', legs: '#33302c', boots: '#221c1c' },
+  ghoul: { head: 'bald', skin: '#a8a094', eye: '#7a1418', tunic: '#3a3234', trim: '#2a2224', legs: '#3a3234', boots: '#a8a094' },
+  knight: { head: 'helm', metal: '#6a7078', skin: '#d4cdb8', eye: '#0c0a10', tunic: '#4a5058', trim: '#2a4a5a', legs: '#4a5058', boots: '#33383e' },
+  bonebow: { head: 'skull', skin: '#c8c0a8', eye: '#0c0a10', tunic: '#5a4a3a', trim: '#2a2630', legs: '#a8a08a', boots: '#c8c0a8' },
+  hag: { head: 'hood', hair: '#2a3626', skin: '#8a9a7a', eye: '#d8e060', tunic: '#2a3626', trim: '#5a4a2a', robe: true },
+  wrecker: { head: 'hood', hair: '#2a3a40', skin: '#b08a70', tunic: '#34464a', trim: '#8a7a4a', legs: '#2a3034', boots: '#1e2226' },
+  carrow: { head: 'hair', hair: '#c8c4b8', skin: '#b89a84', tunic: '#1e3a3a', trim: '#b8962e', robe: true },
+  marta: { head: 'hair', hair: '#5a3a26', skin: '#d0a07a', tunic: '#6a4a3a', trim: '#b8a888', robe: true },
+  ysra: { head: 'hood', hair: '#6a3a4a', skin: '#b88a6a', tunic: '#6a3a4a', trim: '#b8962e', robe: true },
+  ansa: { head: 'hood', hair: '#b8b4ac', skin: '#d8b8a0', tunic: '#8a8880', trim: '#4a4640', robe: true },
+  bera: { head: 'hair', hair: '#a8a49c', skin: '#c8a088', tunic: '#4a4a3a', trim: '#33332a', robe: true },
+  wat: { head: 'helm', skin: '#c89a78', tunic: '#6a2a2a', trim: '#8a8f98', legs: '#3d3d46', boots: '#2a2226' },
+  edda: { head: 'hair', hair: '#8a5a3a', skin: '#c8a088', tunic: '#3a4a5a', trim: '#8a8f98', legs: '#33383e', boots: '#2a2226' },
+  corm: { head: 'hood', hair: '#33383e', skin: '#a88a78', tunic: '#33383e', trim: '#22262a', robe: true },
+  sentryw: { head: 'hair', hair: '#2a1e1a', skin: '#b88a6a', tunic: '#4a4238', trim: '#6a1e22', legs: '#33302c', boots: '#221c1c' },
+});
+
+const both = (fr) => ({ r: fr, l: fr.map(flipX) });
+function beastFrames(w, h, draw) { return both([0, 1, 2].map((f) => { const c = canvas(w, h), x = c.getContext('2d'); draw(pen(x, 1), f); return outlined(c); })); }
+export const beast = {
+  wolf,
+  // a bigger, scarred wolf for the pack mother
+  alpha: both([0, 1, 2].map((f) => { const s = makeWolf(f), c = canvas(31, 19), x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(s, 0, 0, 31, 19);
+    x.globalCompositeOperation = 'source-atop'; x.fillStyle = 'rgba(20,14,20,0.45)'; x.fillRect(0, 0, 31, 19); x.fillStyle = '#b8b0a0'; x.fillRect(7, 5, 9, 1); x.fillStyle = '#e04030'; x.fillRect(23, 4, 1, 1); return c; })),
+  boar: beastFrames(25, 15, (p, f) => {
+    const b = '#4a3a30', d = '#2e221c', l = '#6a5444';
+    p(3, 4, 14, 7, b); p(4, 3, 12, 1, d); p(6, 2, 8, 1, d); p(8, 1, 4, 1, d); p(5, 10, 10, 1, l);
+    p(16, 5, 5, 6, b); p(20, 7, 3, 3, l); p(22, 8, 1, 1, INK); p(17, 6, 1, 1, '#e04030'); p(15, 3, 2, 2, d);
+    p(19, 10, 1, 2, '#e8e0c8'); p(21, 10, 1, 1, '#e8e0c8'); p(2, 5, 1, 3, d);
+    if (f === 2) { p(1, 10, 4, 1, b); p(15, 11, 5, 1, b); } else (f ? [4, 7, 13, 16] : [5, 8, 12, 15]).forEach((lx, i) => p(lx, 11, 1, 2, i % 2 ? d : b));
+  }),
+  spider: beastFrames(17, 11, (p, f) => {
+    const b = '#1e1a24', d = '#2e2836', h = '#4a4058';
+    p(2, 3, 7, 6, b); p(3, 2, 5, 1, b); p(4, 4, 3, 2, h); p(9, 4, 4, 4, d); p(12, 5, 1, 1, '#e04030'); p(12, 7, 1, 1, '#e04030'); p(13, 5, 1, 2, '#c8c0a8');
+    const up = f === 1 ? 1 : 0;
+    for (let i = 0; i < 4; i++) { const lx = 3 + i * 3; p(lx, 1 - (f === 2 ? 1 : 0) + (i % 2 ? up : 0), 1, 2, d); p(lx - 1, 0 + (i % 2 ? up : 0), 1, 1, d); p(lx, 8, 1, 2 - (i % 2 ? up : 0), d); p(lx + 1, 9, 1, 1, d); }
+  }),
+  toad: beastFrames(15, 11, (p, f) => {
+    const b = '#3e4a30', d = '#28301e', l = '#5a6a3e';
+    const y = f === 1 ? 1 : 0;
+    p(2, 4 + y, 11, 5 - y, b); p(3, 3 + y, 8, 1, b); p(4, 5 + y, 3, 1, l); p(8, 6 + y, 2, 1, l); p(3, 7, 2, 1, d);
+    p(10, 2 + y, 3, 3, b); p(11, 2 + y, 1, 1, '#d8c860'); p(1, 8, 3, 2, d); p(11, 8, 3, 2, d);
+    if (f === 2) { p(12, 5, 2, 2, '#7a2a3a'); p(13, 4, 1, 1, b); } else p(11, 6 + y, 3, 1, d);
+    p(5, 4 + y, 1, 1, '#7a8a4a'); p(8, 4 + y, 1, 1, '#7a8a4a');
+  }),
+  gull: beastFrames(15, 9, (p, f) => {
+    const b = '#b8b8b0', d = '#55575e';
+    p(5, 4, 6, 2, b); p(11, 3, 2, 2, b); p(13, 4, 1, 1, '#c8a040'); p(12, 3, 1, 1, INK); p(3, 5, 2, 1, d);
+    if (f === 0) { p(4, 1, 2, 3, d); p(6, 0, 2, 2, d); p(8, 2, 2, 2, d); } else if (f === 1) { p(3, 5, 4, 1, d); p(6, 6, 4, 1, d); } else { p(2, 2, 4, 1, d); p(8, 6, 4, 2, d); }
+  }),
+  crab: beastFrames(19, 11, (p, f) => {
+    const b = '#6a4a44', d = '#3e2a2a', l = '#8a6a5e';
+    p(4, 3, 11, 5, b); p(5, 2, 9, 1, l); p(6, 4, 3, 1, l); p(11, 5, 2, 1, d); p(7, 1, 1, 2, d); p(11, 1, 1, 2, d); p(7, 0, 1, 1, '#e8e0c8'); p(11, 0, 1, 1, '#e8e0c8');
+    const o = f === 2 ? -1 : 0;
+    p(0, 3 + o, 3, 3, l); p(1, 2 + o, 2, 1, d); p(16, 3 + o, 3, 3, l); p(16, 2 + o, 2, 1, d); p(3, 5, 1, 1, d); p(15, 5, 1, 1, d);
+    for (let i = 0; i < 3; i++) { p(4 + i * 2, 8, 1, 2 - ((i + f) % 2), d); p(10 + i * 2, 8, 1, 2 - ((i + f + 1) % 2), d); }
+  }),
+  wisp: both([0, 1, 2].map((f) => sprite(['..aaa..', '.abbba.', 'abbcbba', 'abcccba', 'abbcbba', '.abbba.', '..aaa..'], { a: f === 2 ? 'rgba(255,120,120,0.35)' : 'rgba(110,230,200,0.3)', b: f === 2 ? '#ff9a8a' : f ? '#8ff0d8' : '#6fe0c8', c: '#ffffff' }))),
+};
+
+function makePineV(seed, tiers, ragged) {
+  const top = 2 + tiers * 9, c = canvas(26, top + 10), x = c.getContext('2d'), p = pen(x);
+  p(11, top - 2, 4, 11, '#33251f'); p(13, top - 2, 2, 11, '#231917'); p(10, top + 8, 6, 1, INK);
+  const pal = [['#0d1614', '#15261e', '#1c3327', '#274330'], ['#0f1811', '#1a2a1a', '#243820', '#2f4628'], ['#0e1318', '#172724', '#1e342c', '#274234']][seed % 3];
+  for (let y = 1; y < top; y++) {
+    const tier = Math.floor((y - 1) / 9), ty = (y - 1) % 9, thin = ragged && hash(tier, seed, 3) < 0.45 ? 2.5 : 0;
+    const hw = Math.max(1, Math.min(12, 2 + ty * 0.95 + tier * 2.2 - thin)), l = Math.ceil(13 - hw), r = Math.floor(13 + hw);
+    for (let i = l; i < r; i++) {
+      if (ragged && hash(i >> 1, y >> 1, seed + 40) < 0.14) { if (Math.abs(i - 13) < 2) p(i, y, 1, 1, '#33251f'); continue; }
+      const edge = i === l || i === r - 1 || ty === 8, k = (i - 13) / hw;
+      let col = edge ? pal[0] : k < -0.3 ? pal[3] : k < 0.25 ? pal[2] : pal[1];
+      if (!edge && hash(i, y, seed + 11) < 0.2) col = pal[1];
+      p(i, y, 1, 1, col);
+    }
+  }
+  return c;
+}
+function makeOakV(seed, pal, circ) {
+  const c = canvas(32, 46), x = c.getContext('2d'), p = pen(x);
+  p(13, 28, 6, 15, '#3a2b23'); p(16, 28, 3, 15, '#281d19'); p(11, 41, 10, 2, '#3a2b23'); p(10, 43, 12, 1, INK); p(15, 31, 1, 4, '#1c1412');
+  blob(x, circ, pal, seed, 32, 36);
+  return c;
+}
+function hanging(p, x, y) { p(x, y, 1, 4, '#8a7a5a'); p(x - 1, y + 4, 3, 3, '#8a8478'); p(x - 1, y + 7, 3, 6, '#4a3a34'); p(x - 2, y + 8, 1, 4, '#4a3a34'); p(x + 2, y + 8, 1, 4, '#4a3a34'); p(x - 1, y + 13, 1, 4, '#3a3030'); p(x + 1, y + 13, 1, 4, '#3a3030'); }
+Object.assign(prop, {
+  pine2: makePineV(1, 4, true), pine3: makePineV(2, 3, false), pine4: makePineV(0, 5, true), pine5: makePineV(1, 5, false),
+  oak1: makeOakV(8, { o: '#151512', d: '#2e2a1c', m: '#463c22', l: '#5a4a28', h: '#6e5a30' }, [[16, 14, 11], [8, 21, 7], [24, 20, 7.5], [17, 24, 9]]),
+  oak2: makeOakV(3, { o: '#0f1714', d: '#182a20', m: '#223a29', l: '#2e4c33', h: '#3e5e3c' }, [[14, 12, 10], [9, 22, 8], [23, 18, 9], [16, 25, 8.5]]),
+  stump: make(12, 9, (p) => { p(2, 1, 8, 6, '#3f2f26'); p(2, 1, 8, 2, '#6a5444'); p(4, 1, 3, 1, '#8a705a'); p(1, 6, 2, 2, '#33251f'); p(9, 6, 2, 2, '#33251f'); p(7, 3, 1, 3, '#2a1e1a'); }, true, 1),
+  log: make(22, 8, (p) => { p(1, 2, 20, 5, '#3f2f26'); p(1, 2, 20, 1, '#5a4636'); p(19, 2, 2, 5, '#6a5444'); p(20, 3, 1, 3, '#8a705a'); p(5, 4, 4, 1, '#2a1e1a'); p(12, 5, 5, 1, '#2a1e1a'); p(8, 1, 3, 1, '#4d6b4a'); p(14, 1, 2, 1, '#4d6b4a'); }, true, 1),
+  fern: make(12, 8, (p) => { for (let i = 0; i < 5; i++) { p(5 - i, 6 - i, 1, 1, '#2c4a30'); p(6 + i, 6 - i, 1, 1, '#24402a'); p(5 - i, 5 - i, 1, 1, '#3a5a38'); } p(5, 2, 2, 5, '#2c4a30'); p(5, 1, 1, 1, '#3a5a38'); }, false, 1),
+  shroom: make(9, 7, (p) => { p(1, 3, 3, 2, '#8a3a34'); p(2, 5, 1, 2, '#c8c0a8'); p(5, 1, 4, 2, '#7a2e2e'); p(6, 3, 2, 4, '#c8c0a8'); p(6, 1, 1, 1, '#d8c8b8'); p(2, 3, 1, 1, '#d8c8b8'); }, false),
+  bones: make(13, 7, (p) => { p(1, 4, 7, 1, '#c8c0a8'); p(0, 3, 1, 3, '#c8c0a8'); p(8, 3, 1, 3, '#c8c0a8'); p(4, 1, 5, 1, '#a8a08a'); p(9, 2, 4, 3, '#c8c0a8'); p(10, 3, 1, 1, INK); p(12, 3, 1, 1, INK); p(10, 5, 3, 1, '#a8a08a'); }, false),
+  blood: make(12, 6, (p) => { p(2, 2, 7, 3, 'rgba(90,20,26,0.55)'); p(4, 1, 4, 1, 'rgba(90,20,26,0.55)'); p(9, 3, 3, 1, 'rgba(90,20,26,0.4)'); p(0, 3, 2, 1, 'rgba(90,20,26,0.4)'); p(5, 5, 2, 1, 'rgba(90,20,26,0.4)'); }, false),
+  carcass: make(18, 9, (p) => { p(2, 4, 12, 4, '#5a2a2c'); p(3, 3, 9, 1, '#4d4d5a'); p(13, 5, 4, 3, '#4d4d5a'); for (let i = 0; i < 4; i++) p(4 + i * 2, 2, 1, 5, '#c8c0a8'); p(1, 7, 3, 1, '#4d4d5a'); p(6, 6, 4, 1, '#7a3034'); }, true, 1),
+  gibbet: make(18, 44, (p) => { p(2, 2, 2, 41, '#3a2a22'); p(2, 2, 13, 2, '#3a2a22'); p(4, 4, 4, 1, '#2a1e1a'); p(5, 5, 2, 1, '#2a1e1a'); p(12, 4, 1, 5, '#55575e');
+    p(9, 9, 7, 1, '#44464e'); for (let i = 0; i < 4; i++) p(9 + i * 2, 9, 1, 17, '#44464e'); p(9, 25, 7, 1, '#44464e'); p(9, 17, 7, 1, '#33353c');
+    p(11, 11, 3, 3, '#a8a08a'); p(11, 14, 3, 7, '#4a3a34'); p(11, 21, 1, 4, '#a8a08a'); p(13, 21, 1, 4, '#a8a08a'); p(0, 42, 6, 1, '#2a1e1a'); }, true, 1),
+  hanged: (() => { const c = canvas(26, 40), x = c.getContext('2d'); x.drawImage(makeDeadTree(), 0, 0); hanging(pen(x, 0), 21, 11); return c; })(),
+  skullpike: make(7, 22, (p) => { p(3, 6, 1, 15, '#3a2a22'); p(1, 0, 5, 4, '#c8c0a8'); p(2, 4, 3, 2, '#a8a08a'); p(2, 2, 1, 1, INK); p(4, 2, 1, 1, INK); p(3, 5, 1, 1, INK); p(2, 8, 3, 1, '#5a1e22'); }, true, 1),
+  cart: make(34, 18, (p) => { p(2, 6, 26, 6, '#4a3a2c'); p(2, 6, 26, 1, '#5e4a38'); p(2, 9, 26, 1, '#33271f'); p(26, 2, 2, 5, '#3a2c22'); p(2, 3, 2, 4, '#3a2c22'); p(28, 9, 6, 1, '#3a2c22');
+    p(5, 10, 7, 7, '#2a201c'); p(6, 11, 5, 5, '#55463a'); p(8, 13, 1, 1, '#2a201c'); p(19, 13, 9, 3, '#2a201c'); p(20, 14, 7, 1, '#55463a'); p(9, 3, 9, 3, '#6a6050'); p(11, 2, 5, 1, '#6a6050'); }, true, 1),
+  stall: make(34, 30, (p) => { p(1, 8, 2, 21, '#3a2c22'); p(31, 8, 2, 21, '#3a2c22'); for (let i = 0; i < 34; i++) p(i, 2 + (i % 8 < 4 ? 0 : 1), 1, 7, i % 8 < 4 ? '#6a2a2a' : '#b8a888'); p(0, 9, 34, 1, '#3a1a1c');
+    p(2, 18, 30, 4, '#5a4634'); p(2, 18, 30, 1, '#6e5840'); p(3, 22, 28, 6, '#3a2c22'); p(6, 15, 4, 3, '#8a6a3a'); p(13, 14, 3, 4, '#55575e'); p(19, 16, 5, 2, '#7a3034'); p(26, 15, 3, 3, '#5a8a4a'); }, true, 1),
+  barrel: make(10, 13, (p) => { p(1, 0, 8, 12, '#5a4030'); p(0, 2, 10, 8, '#5a4030'); p(1, 0, 8, 1, '#7a5a40'); p(0, 3, 10, 1, '#2e2e36'); p(0, 8, 10, 1, '#2e2e36'); p(3, 1, 1, 11, '#44301f'); p(6, 1, 1, 11, '#44301f'); }, true, 1),
+  hay: make(20, 13, (p) => { p(2, 3, 16, 9, '#8a7a3e'); p(4, 1, 12, 2, '#8a7a3e'); for (let i = 0; i < 9; i++) p(3 + i * 2, 2 + (i * 5) % 7, 1, 3, i % 2 ? '#a89448' : '#6a5a2e'); p(2, 11, 16, 1, '#4a4020'); }, true, 1),
+  board: make(22, 24, (p) => { p(2, 4, 2, 19, '#3a2c22'); p(18, 4, 2, 19, '#3a2c22'); p(0, 3, 22, 13, '#5a4634'); p(0, 3, 22, 1, '#6e5840'); p(0, 0, 22, 3, '#3a2c22');
+    p(3, 6, 6, 7, '#c8c0a8'); p(4, 8, 4, 1, '#55463a'); p(4, 10, 3, 1, '#55463a'); p(11, 5, 7, 5, '#b8b09a'); p(12, 7, 5, 1, '#7a3034'); p(12, 11, 6, 4, '#c8c0a8'); p(13, 12, 3, 1, '#55463a'); p(6, 6, 1, 1, '#7a3034'); }, true, 1),
+  banner: make(10, 34, (p) => { p(1, 0, 2, 33, '#3a2c22'); p(3, 2, 6, 14, '#5a1e22'); p(3, 2, 6, 1, '#7a2a2e'); p(5, 6, 2, 5, '#b8962e'); p(4, 8, 4, 1, '#b8962e'); p(3, 16, 2, 2, '#5a1e22'); p(7, 16, 2, 2, '#5a1e22'); }, true, 1),
+  shrine: make(16, 26, (p) => { p(2, 14, 12, 11, STD); p(1, 12, 14, 3, ST); p(6, 0, 4, 13, ST); p(3, 3, 10, 3, ST); p(9, 0, 1, 13, STD); p(4, 17, 2, 3, '#e8d8a0'); p(10, 18, 2, 2, '#e8d8a0'); p(4, 16, 1, 1, '#f29b2c'); p(10, 17, 1, 1, '#f29b2c'); p(2, 23, 4, 1, MOSS); }, true, 1),
+  laundry: make(30, 16, (p) => { p(0, 0, 1, 15, '#3a2c22'); p(29, 0, 1, 15, '#3a2c22'); p(1, 2, 28, 1, '#6a6050'); p(4, 3, 5, 7, '#8a8478'); p(11, 3, 4, 9, '#5a4a5a'); p(17, 3, 6, 5, '#b8b09a'); p(24, 3, 3, 8, '#6a5a44'); }, false, 1),
+  coop: make(18, 14, (p) => { p(1, 5, 16, 8, '#4a3a2c'); p(0, 3, 18, 3, '#6a5a2e'); p(2, 1, 14, 2, '#8a7a3e'); p(7, 8, 4, 5, '#1a1418'); p(2, 7, 3, 1, '#33271f'); p(13, 7, 3, 1, '#33271f'); }, true, 1),
+  lighthouse: make(40, 92, (p) => {
+    for (let y = 18; y < 90; y++) { const hw = Math.round(9 + (y - 18) * 0.11); for (let i = 20 - hw; i < 20 + hw; i++) p(i, y, 1, 1, i > 20 + hw - 5 ? '#44464e' : i < 20 - hw + 2 ? '#8a8c92' : (y % 9 === 0 || (i + (y >> 3) * 5) % 11 === 0) ? '#55575e' : '#6c6e76'); }
+    p(8, 16, 24, 3, '#3a3c44'); p(10, 6, 20, 10, '#22242a'); p(12, 7, 16, 8, '#1a3a30'); p(15, 8, 10, 6, '#3fd89a'); p(18, 9, 4, 4, '#d8ffe8'); p(11, 6, 1, 10, '#55575e'); p(19, 6, 1, 10, '#44464e'); p(28, 6, 1, 10, '#55575e');
+    p(9, 3, 22, 3, '#3a3c44'); p(13, 1, 14, 2, '#2c2d34'); p(19, 0, 2, 1, '#2c2d34'); p(16, 76, 8, 14, '#1a1418'); p(17, 77, 6, 13, '#3a2c22'); p(21, 83, 1, 1, '#b8962e');
+    p(17, 34, 4, 6, '#14161a'); p(21, 54, 4, 6, '#14161a'); p(6, 60, 4, 2, MOSS); p(28, 80, 5, 2, MOSS); p(12, 88, 3, 1, MOSS);
+  }, true, 1),
+  boat: make(34, 13, (p) => { p(3, 5, 28, 6, '#3a2e28'); p(1, 4, 32, 2, '#4e4038'); p(0, 3, 2, 2, '#4e4038'); p(32, 3, 2, 2, '#4e4038'); p(5, 6, 24, 3, '#1e1816'); p(10, 5, 2, 4, '#5a4a3e'); p(21, 5, 2, 4, '#5a4a3e'); p(4, 10, 26, 1, '#2a201c'); p(14, 1, 1, 5, '#6a5a44'); p(15, 2, 12, 1, '#6a5a44'); }, true, 1),
+  cage: make(18, 24, (p) => { p(0, 0, 18, 2, '#33353c'); p(0, 21, 18, 2, '#33353c'); for (let i = 0; i < 6; i++) p(1 + i * 3, 2, 1, 19, '#55575e'); p(0, 11, 18, 1, '#44464e'); p(13, 10, 3, 3, '#8a7a4a'); }, true, 1),
+  cageOpen: make(18, 24, (p) => { p(0, 0, 18, 2, '#33353c'); p(0, 21, 18, 2, '#33353c'); for (let i = 0; i < 3; i++) p(1 + i * 3, 2, 1, 19, '#55575e'); p(16, 2, 1, 19, '#55575e'); p(0, 11, 8, 1, '#44464e'); }, true, 1),
+  net: make(20, 14, (p) => { p(0, 0, 1, 13, '#3a2c22'); p(19, 0, 1, 13, '#3a2c22'); for (let i = 0; i < 6; i++) { p(1, 2 + i * 2, 18, 1, 'rgba(138,124,96,0.7)'); p(2 + i * 3, 1, 1, 11, 'rgba(138,124,96,0.5)'); } p(7, 6, 3, 2, '#8a929a'); p(13, 4, 2, 1, '#8a929a'); }, false, 1),
+  wrackfire: make(14, 7, (p) => { p(1, 3, 12, 3, '#33271f'); p(3, 1, 3, 5, '#44362a'); p(8, 1, 3, 5, '#2e221c'); p(0, 5, 2, 2, '#55575e'); p(12, 5, 2, 2, '#55575e'); }, true),
+});
+for (const k of ['pine0', 'pine1', 'pine2', 'pine4', 'oak', 'oak1', 'dead', 'rock', 'log', 'stump']) prop[k + 'f'] = flipX(prop[k]);
+export const hen = both([0, 1].map((f) => sprite(f ? ['.....rw.', '....www.', '.wwwwwy.', 'wwwwww..', '.wwww...', '..o..o..'] : ['.....rw.', '....www.', '.wwwwwy.', 'wwwwww..', '.wwww...', '...oo...'], { w: '#b8b0a0', r: '#a8323a', y: '#c8a040', o: '#8a6a3a' })));

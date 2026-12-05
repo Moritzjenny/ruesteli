@@ -66,31 +66,113 @@ function noise(dur, { v = 0.2, f = 1000, q = 1, type = 'lowpass', at = 0, f2 = 0
   s.start(t, Math.random() * 2); s.stop(t + dur + 0.05);
 }
 
-// --- music: a slow D-minor dirge. Low drones, a sparse plucked line, long echoes.
-const CH = [[38, 45, 53], [34, 41, 50], [36, 43, 52], [33, 45, 52]]; // Dm  Bb  C  A(sus)
-const SCALE = [62, 64, 65, 69, 70, 72, 74, 76, 77];
+// --- music: every region has its own slow piece. Same engine, different key, pace, voice and habits.
+//   ch: chords (bass, fifth-ish, colour)   sc: melody notes   sd: seconds per step   mel: [wave, chance, octave]
+const AREAS = {
+  heath: { ch: [[38, 45, 53], [34, 41, 50], [36, 43, 52], [33, 45, 52]], sc: [62, 64, 65, 69, 70, 72, 74, 76, 77], sd: 0.52, mel: ['triangle', 0.55, 0], drone: 0.6 },
+  shore: { ch: [[38, 45, 57], [36, 43, 55], [38, 45, 57], [33, 40, 52]], sc: [69, 72, 74, 76, 79, 81], sd: 0.7, mel: ['sine', 0.35, 0], drone: 0.5, swell: true },
+  wood: { ch: [[33, 40, 48], [29, 36, 48], [31, 38, 50], [28, 40, 47]], sc: [57, 59, 60, 64, 65, 67, 69], sd: 0.6, mel: ['triangle', 0.4, -12], drone: 0.7, knock: true },
+  village: { ch: [[38, 45, 53], [43, 50, 59], [36, 43, 52], [33, 45, 52]], sc: [62, 64, 65, 67, 69, 71, 72, 74], sd: 0.3, mel: ['triangle', 0.5, 0], drone: 0.3, lute: true },
+  fen: { ch: [[38, 44, 51], [37, 44, 50], [38, 44, 53], [36, 42, 51]], sc: [62, 63, 65, 68, 69, 74, 75], sd: 0.66, mel: ['sine', 0.28, 12], drone: 0.65, sour: true },
+  chapel: { ch: [[38, 45, 50], [43, 50, 55], [33, 40, 45], [38, 45, 50]], sc: [62, 65, 69, 70, 74], sd: 0.8, mel: ['sine', 0.3, 0], drone: 0.5, organ: true },
+  roost: { ch: [[40, 47, 52], [41, 48, 53], [40, 47, 55], [38, 45, 53]], sc: [64, 65, 67, 69, 71, 72], sd: 0.34, mel: ['square', 0.3, -12], drone: 0.4, drum: true },
+  crypt: { ch: [[26, 33, 39], [27, 33, 38], [26, 32, 39], [25, 33, 37]], sc: [74, 75, 81, 82, 86], sd: 0.75, mel: ['sine', 0.22, 12], drone: 0.8, sour: true },
+  rock: { ch: [[31, 38, 46], [34, 41, 50], [29, 36, 48], [33, 38, 45]], sc: [62, 65, 67, 69, 70, 72, 74], sd: 0.38, mel: ['triangle', 0.5, 0], drone: 0.45, swell: true, shanty: true },
+};
+let area = AREAS.heath, areaNext = AREAS.heath, danger = 0, dangerT = 0;
+export function setArea(k) { areaNext = AREAS[k] || AREAS.heath; }
+export function setDanger(n) { danger = n; }
 function schedule() {
   if (ac.state !== 'running') return;
   if (nextT < ac.currentTime - 0.3) nextT = ac.currentTime + 0.05;
-  const sd = 0.52 + mood * 0.12;
-  while (nextT < ac.currentTime + 0.4) { playStep(nextT - ac.currentTime, sd); nextT += sd; step++; }
+  dangerT += ((danger > 0 ? 1 : 0) - dangerT) * 0.06;
+  const sd = area.sd * (1 + mood * 0.2) * (1 - dangerT * 0.18);
+  while (nextT < ac.currentTime + 0.4) {
+    if (step % 16 === 0 && area !== areaNext) { area = areaNext; melo = 2; }
+    playStep(nextT - ac.currentTime, sd); nextT += sd; step++;
+  }
   const w = 0.045 + 0.03 * Math.sin(ac.currentTime * 0.23) + 0.02 * Math.sin(ac.currentTime * 0.61);
-  windGain.gain.setTargetAtTime(Math.max(0.01, w) * (1 + mood * 0.6), ac.currentTime, 0.5);
+  windGain.gain.setTargetAtTime(Math.max(0.01, w) * (1 + mood * 0.6) * windMul, ac.currentTime, 0.5);
   windFilter.frequency.setTargetAtTime(300 + 160 * Math.sin(ac.currentTime * 0.17), ac.currentTime, 0.5);
 }
+function thump(at, v = 0.5, f = 62) {
+  tone(f, 0.28, { bus: musicBus, at, type: 'sine', v, slide: -f * 0.45, a: 0.004 });
+}
 function playStep(at, sd) {
-  const bar = Math.floor(step / 16) % 4, b = step % 16, ch = CH[bar], m = { bus: musicBus, at };
+  const A = area, bar = Math.floor(step / 16) % 4, b = step % 16, ch = A.ch[bar], m = { bus: musicBus, at };
   if (b === 0) {
-    tone(mtof(ch[0]), sd * 15, { ...m, type: 'sine', v: 0.6, a: 1.2 });
-    tone(mtof(ch[1]), sd * 15, { ...m, type: 'triangle', v: 0.13, a: 2 });
-    tone(mtof(ch[0] - 12), sd * 15, { ...m, type: 'sine', v: 0.3, a: 1.5 });
+    tone(mtof(ch[0]), sd * 15, { ...m, type: 'sine', v: A.drone, a: sd * 2.4 });
+    tone(mtof(ch[1]), sd * 15, { ...m, type: 'triangle', v: 0.13, a: sd * 4 });
+    tone(mtof(ch[0] - 12), sd * 15, { ...m, type: 'sine', v: A.drone * 0.5, a: sd * 3 });
+    if (A.sour) tone(mtof(ch[0] + 12) * 1.012, sd * 14, { ...m, type: 'sine', v: 0.07, a: sd * 5 });
+    if (A.organ) for (const n of ch) { tone(mtof(n + 12), sd * 15, { ...m, type: 'sine', v: 0.1, a: sd * 2 }); tone(mtof(n + 24), sd * 15, { ...m, type: 'sine', v: 0.035, a: sd * 3 }); }
+    if (A.swell) noiseOn(musicBus, sd * 9, { v: 0.1, f: 420, a: sd * 4, at });
   }
-  if (b === 8) tone(mtof(ch[2]), sd * 7, { ...m, type: 'sine', v: 0.2, a: 1 });
-  if (b % 4 === 0 && Math.random() < 0.6 - mood * 0.25) {
-    melo = Math.max(0, Math.min(SCALE.length - 1, melo + [-2, -1, -1, 1, 1, 2][Math.floor(Math.random() * 6)]));
-    tone(mtof(SCALE[melo]), sd * 4, { ...m, type: 'triangle', v: 0.2, a: 0.01 });
-    if (Math.random() < 0.3) tone(mtof(SCALE[melo] - 12), sd * 5, { ...m, type: 'triangle', v: 0.12, a: 0.01, at: at + sd * 2 });
+  if (b === 8) tone(mtof(ch[2]), sd * 7, { ...m, type: 'sine', v: 0.2, a: sd * 2 });
+  // a plucked lute figure for the village; a squeezebox pulse for the wreckers
+  if (A.lute && b % 2 === 0) tone(mtof(ch[[0, 2, 1, 2, 0, 1, 2, 1][b / 2]] + 12), sd * 3, { ...m, type: 'triangle', v: b % 8 === 0 ? 0.2 : 0.11, a: 0.004 });
+  if (A.shanty && (b % 6 === 0 || b % 6 === 4)) for (const n of ch.slice(1)) tone(mtof(n + 12), sd * 1.6, { ...m, type: 'sawtooth', v: 0.035, a: 0.03 });
+  if (A.knock && (b === 6 || b === 14) && Math.random() < 0.5) tone(mtof(ch[0] + 24), 0.09, { ...m, type: 'square', v: 0.05, a: 0.002 });
+  if (A.drum) { if (b % 8 === 0) thump(at, 0.45); if (b % 8 === 3 || b % 8 === 6) thump(at, 0.22, 90); }
+  // when steel is out, a war drum joins whatever is playing
+  if (dangerT > 0.25) { if (b % 4 === 0) thump(at, 0.55 * dangerT, 55); if (b % 8 === 6 || b % 16 === 11) thump(at, 0.3 * dangerT, 82); if (b % 2 === 1) noiseOn(musicBus, 0.04, { v: 0.05 * dangerT, f: 5000, type: 'highpass', at }); }
+  const [wave, chance, oct] = A.mel;
+  if (b % 4 === 0 && Math.random() < chance - mood * 0.2) {
+    melo = Math.max(0, Math.min(A.sc.length - 1, melo + [-2, -1, -1, 1, 1, 2][Math.floor(Math.random() * 6)]));
+    tone(mtof(A.sc[melo] + oct), sd * 4, { ...m, type: wave, v: wave === 'square' ? 0.07 : 0.2, a: 0.01 });
+    if (Math.random() < 0.3) tone(mtof(A.sc[melo] + oct - 12), sd * 5, { ...m, type: 'triangle', v: 0.12, a: 0.01, at: at + sd * 2 });
   }
+}
+function noiseOn(bus, dur, { v = 0.2, f = 1000, q = 1, type = 'lowpass', at = 0, f2 = 0, a = 0.005 } = {}) {
+  if (!ac) return;
+  const t = ac.currentTime + Math.max(0, at);
+  const s = ac.createBufferSource(); s.buffer = noiseBuf;
+  const fl = ac.createBiquadFilter(); fl.type = type; fl.frequency.setValueAtTime(f, t); fl.Q.value = q;
+  if (f2) fl.frequency.exponentialRampToValueAtTime(f2, t + dur);
+  const g = ac.createGain();
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + Math.min(a, dur * 0.6)); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  s.connect(fl); fl.connect(g); g.connect(bus);
+  s.start(t, Math.random() * 2); s.stop(t + dur + 0.05);
+}
+
+// --- the world making noise: birds, frogs, surf, fire, things further off than you would like
+let windMul = 1;
+const NAT = {
+  bird() { const f = 2400 + Math.random() * 1600, n = 2 + Math.floor(Math.random() * 4); for (let i = 0; i < n; i++) tone(f * (1 + (i % 2) * 0.12), 0.07, { type: 'sine', v: 0.035, at: i * 0.11, slide: 500 }); },
+  crow() { const n = 1 + Math.floor(Math.random() * 3); for (let i = 0; i < n; i++) { tone(620, 0.2, { type: 'sawtooth', v: 0.045, at: i * 0.32, slide: -260 }); noiseOn(sfxBus, 0.2, { v: 0.05, f: 1500, type: 'bandpass', q: 3, at: i * 0.32 }); } },
+  owl() { tone(330, 0.3, { type: 'sine', v: 0.06, a: 0.06 }); tone(330, 0.16, { type: 'sine', v: 0.05, at: 0.42, a: 0.04 }); tone(300, 0.5, { type: 'sine', v: 0.06, at: 0.62, a: 0.08, slide: -40 }); },
+  cricket() { for (let i = 0; i < 10; i++) tone(4300, 0.025, { type: 'sine', v: 0.012, at: i * 0.055 }); },
+  howl() { tone(290, 2.4, { type: 'sine', v: 0.045, a: 0.5, slide: 190 }); tone(480, 1.6, { type: 'sine', v: 0.03, at: 1.6, a: 0.3, slide: -200 }); },
+  frog() { const f = 95 + Math.random() * 60, n = 2 + Math.floor(Math.random() * 3); for (let i = 0; i < n; i++) for (let k = 0; k < 4; k++) tone(f, 0.03, { type: 'square', v: 0.03, at: i * 0.3 + k * 0.035 }); },
+  bubble() { tone(180 + Math.random() * 120, 0.12, { type: 'sine', v: 0.05, slide: 260 }); },
+  wave() { noiseOn(sfxBus, 4.5, { v: 0.11, f: 300, f2: 900, a: 2.2 }); noiseOn(sfxBus, 2.5, { v: 0.05, f: 2600, type: 'highpass', a: 1.2, at: 1.8 }); },
+  gull() { for (let i = 0; i < 3; i++) tone(1500, 0.22, { type: 'sawtooth', v: 0.02, at: i * 0.3, slide: -500, a: 0.03 }); },
+  crackle() { noiseOn(sfxBus, 0.03, { v: 0.12, f: 2600 + Math.random() * 2000, type: 'bandpass', q: 2 }); },
+  hammer() { for (let i = 0; i < 3; i++) { tone(1750, 0.12, { type: 'triangle', v: 0.035, at: i * 0.42 }); tone(2630, 0.08, { type: 'sine', v: 0.02, at: i * 0.42 }); } },
+  hen() { for (let i = 0; i < 3; i++) tone(700 + i * 90, 0.05, { type: 'square', v: 0.014, at: i * 0.12, slide: 150 }); },
+  drip() { tone(1250, 0.09, { type: 'sine', v: 0.05, slide: -500 }); tone(950, 0.08, { type: 'sine', v: 0.025, at: 0.33, slide: -400 }); },
+  rumble() { noiseOn(sfxBus, 3, { v: 0.12, f: 90, a: 1.2 }); },
+  creak() { tone(140, 0.5, { type: 'sawtooth', v: 0.03, a: 0.15, slide: 50 }); tone(190, 0.4, { type: 'sawtooth', v: 0.022, at: 0.5, a: 0.1, slide: -60 }); },
+  murmur() { for (let i = 0; i < 5; i++) tone(120 + Math.random() * 120, 0.12, { type: 'sawtooth', v: 0.012, at: i * 0.14 + Math.random() * 0.05, a: 0.03 }); },
+  gust() { noiseOn(sfxBus, 3.5, { v: 0.08, f: 500, f2: 1100, type: 'bandpass', q: 0.8, a: 1.5 }); },
+};
+// what you might hear where, and how often (events per minute): [sound, day, night]
+const BIOME = {
+  shore: [['wave', 9, 9], ['gull', 3, 0], ['gust', 2, 3], ['creak', 1, 1]],
+  heath: [['bird', 7, 0], ['crow', 3, 0.5], ['cricket', 0, 14], ['owl', 0, 2], ['gust', 2, 3], ['howl', 0, 0.7]],
+  wood: [['bird', 9, 0], ['crow', 2, 0.3], ['owl', 0, 3.5], ['howl', 0.2, 1.5], ['creak', 2, 2], ['cricket', 0, 6]],
+  village: [['hammer', 4, 0], ['hen', 5, 0], ['murmur', 6, 1], ['bird', 3, 0], ['cricket', 0, 10], ['creak', 1, 1]],
+  fen: [['frog', 8, 12], ['bubble', 10, 10], ['crow', 2, 0], ['cricket', 0, 5], ['gust', 2, 3]],
+  chapel: [['crow', 4, 0.5], ['gust', 3, 4], ['bubble', 3, 3], ['creak', 1, 2], ['owl', 0, 2]],
+  roost: [['crow', 6, 1], ['murmur', 4, 2], ['bird', 3, 0], ['owl', 0, 2]],
+  crypt: [['drip', 9, 9], ['rumble', 1.2, 1.2], ['creak', 0.6, 0.6]],
+  rock: [['wave', 11, 11], ['gull', 7, 1], ['gust', 4, 5], ['creak', 2, 2]],
+};
+export function ambience(region, night, dt, fireNear) {
+  if (!ac || ac.state !== 'running') return;
+  windMul = region === 'crypt' ? 0.25 : region === 'rock' || region === 'shore' ? 1.5 : region === 'village' ? 0.7 : 1;
+  for (const [k, day, dark] of BIOME[region] || BIOME.heath) { const rate = day + (dark - day) * night; if (Math.random() < rate / 60 * dt) NAT[k](); }
+  if (fireNear > 0 && Math.random() < dt * 9 * fireNear) NAT.crackle();
 }
 
 export function setMood(k) { mood = k; }   // 0 = day, 1 = deep night / crypt

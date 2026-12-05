@@ -24,9 +24,9 @@ export const props = [];   // static scenery: { k, x, y }  (y = base line for so
 export const lights = [];
 // round obstacles (trunks, boulders): you slide around these instead of bumping into a whole tile
 export const rounds = new Map();   // tile index -> [{ x, y, r }]
-const ROUND = { pine0: 3.5, pine1: 3.5, oak: 4.5, dead: 3.5, rock: 4.5, bigrock: 7 };
+const radiusOf = (k) => (k.startsWith('bigrock') ? 7 : k.startsWith('pine') || k.startsWith('dead') || k === 'hanged' || k.startsWith('stump') ? 3.5 : 4.5);
 const round = (k, tx, ty, j) => {
-  const p = prop(k, tx, ty, { ...j, solid: false }), c = { x: p.x, y: p.y - 3, r: ROUND[k] };
+  const p = prop(k, tx, ty, { ...j, solid: false }), c = { x: p.x, y: p.y - 3, r: radiusOf(k) };
   const key = Math.floor(c.x / TS) + Math.floor(c.y / TS) * COLS;
   if (!rounds.has(key)) rounds.set(key, []);
   rounds.get(key).push(c);
@@ -177,6 +177,73 @@ for (const [x, y] of [[107, 33], [114, 33], [103, 41], [118, 37]]) {
   prop('brazier', x, y); lights.push({ x: x * TS + 8, y: y * TS + 4, r: 46, cold: true, flame: true });
 }
 
+// ---------------------------------------------------------------- Mournstead, lived in
+const deco = (k, tx, ty, o = {}) => { props.push({ k, x: tx * TS + 8 + (o.dx || 0), y: ty * TS + 15 + (o.dy || 0) }); reserve(Math.floor(tx), Math.floor(ty)); };
+prop('stall', 45, 47, { dx: 8 }); setSolid(46, 47, 1); prop('barrel', 44, 47, { dy: -2 }); prop('barrel', 47, 47, { dx: 3 }); prop('barrel', 47, 46, { dx: -3, dy: 2 });
+prop('cart', 40, 56, { dx: 8 }); setSolid(41, 56, 1); prop('hay', 39, 57, { dx: -4, dy: -2 }); prop('hay', 51, 53, { dx: -4 });
+prop('board', 36, 48, { dy: -2 }); prop('shrine', 44, 56); prop('coop', 50, 57, { dy: -3 });
+deco('banner', 35, 48, { dx: 5 }); deco('banner', 35, 51, { dx: 5 }); deco('banner', 51, 48, { dx: -5 }); deco('banner', 51, 51, { dx: -5 });
+deco('laundry', 39, 45, { dx: 8, dy: -4 }); deco('laundry', 46, 45, { dx: -6, dy: -2 }); deco('log', 46, 52); deco('stump', 41, 52, { dx: 6 });
+prop('barrel', 35, 43, { dx: 2 }); prop('crate', 51, 43); prop('barrel', 50, 43, { dy: 3 }); prop('crate', 35, 57); prop('barrel', 42, 46, { dx: -6, dy: -6 });
+for (const [tx, ty] of [[42, 48], [47, 52], [38, 49]]) { props.push({ k: 'torch', x: tx * TS + 8, y: ty * TS + 6 }); lights.push({ x: tx * TS + 8, y: ty * TS - 8, r: 34 }); }
+export const HENS = [[49, 56], [48, 57], [50, 55], [37, 56]];
+export const WALKS = {
+  bera: [[37, 48], [40, 51], [44, 51], [46, 49], [41, 48]],
+  wat: [[36, 49], [50, 49], [50, 50], [36, 50]],
+  woman: [[38, 52], [39, 54], [42, 55], [39, 54], [37, 50]],
+};
+Object.assign(PL, { marta: [45, 48], ysra: [42, 57], ansa: [45, 55], board: [36, 49], bera: [37, 48], wat: [36, 49] });
+
+// ---------------------------------------------------------------- a harder country: gallows, ambushes, lairs
+prop('gibbet', 31, 52, { dy: -2 }); deco('bones', 31, 53); prop('gibbet', 55, 48);
+prop('cart', 57, 43); setSolid(58, 43, 1); deco('blood', 59, 44); deco('bones', 56, 44); deco('crate', 60, 43, { dy: -3 });
+prop('skullpike', 23, 23, { solid: false }); prop('skullpike', 25, 23, { solid: false }); prop('skullpike', 22, 24, { solid: false, dy: 3 });
+prop('hanged', 64, 60); prop('hanged', 30, 46, { dx: 4 }); deco('carcass', 26, 40); deco('blood', 27, 40); deco('bones', 41, 31); deco('carcass', 56, 31); deco('blood', 13, 47);
+// the Ox's toll camp, in the west wood
+road([[26, 42], [20, 37], [14, 33]]);
+clearing(14, 32, 3.2, GRASS); prop('tent', 12, 30); prop('skullpike', 16, 34, { solid: false }); prop('skullpike', 12, 34, { solid: false }); deco('bones', 15, 31); deco('blood', 13, 33); prop('crate', 16, 30); prop('barrel', 11, 32);
+lights.push({ x: 14 * TS + 8, y: 32 * TS, r: 44 }); props.push({ k: 'wrackfire', x: 14 * TS + 8, y: 32 * TS + 10 }); props.push({ k: 'torch', x: 14 * TS + 8, y: 32 * TS + 9 });
+// Greymaw's den, far north-east
+clearing(80, 13, 3.5, FOREST); deco('carcass', 79, 12); deco('bones', 81, 14); deco('bones', 78, 14, { dx: 4 }); deco('blood', 80, 12); deco('blood', 82, 13); prop('bigrock', 82, 11); prop('bigrock', 78, 11, { dx: -4 });
+// Old Nettle's hollow, deep in the fen
+road([[86, 64], [88, 68], [89, 72]], 0, true);
+clearing(89, 72, 2.6, FEN); prop('cauldron', 90, 71, { dy: -6 }); prop('skullpike', 87, 73, { solid: false }); prop('skullpike', 91, 73, { solid: false }); prop('hanged', 88, 70); deco('bones', 90, 73);
+lights.push({ x: 90 * TS + 8, y: 71 * TS, r: 30, cold: true });
+Object.assign(PL, { ox: [14, 32], greymaw: [80, 13], nettle: [89, 72], ambush: [58, 44] });
+
+// ---------------------------------------------------------------- the jetty, and Gallows Rock out to sea (chapter two)
+let jx = 3; while (tileAt(jx, 58) !== SAND && jx < 20) jx++;
+for (let x = jx - 4; x < jx; x++) { setT(x, 58, PLANK); reserve(x, 58); }
+clearing(jx + 1, 58, 2.2);
+props.push({ k: 'boat', x: (jx - 3) * TS, y: 59 * TS + 12 }); deco('net', jx + 2, 59); prop('barrel', jx + 2, 57); prop('crate', jx + 3, 57, { dx: -2, dy: 3 });
+Object.assign(PL, { jetty: [jx - 3, 58], corm: [jx + 1, 58] });
+export const ROCK = { x0: 99, y0: 1, x1: 122, y1: 27 };
+for (let y = ROCK.y0; y <= ROCK.y1; y++) for (let x = ROCK.x0; x <= ROCK.x1; x++) {
+  const d = Math.hypot((x - 110.5) / 9.2, (y - 14.5) / 11.5) + (vnoise(x / 3, y / 3, 21) - 0.5) * 0.3;
+  const edge = x <= ROCK.x0 + 1 || x >= ROCK.x1 - 1 || y <= ROCK.y0 + 1 || y >= ROCK.y1 - 1;
+  let t = SEA;
+  if (!edge) { if (d < 0.64) t = GRASS; else if (d < 0.9) t = SAND; }
+  if (!edge && Math.hypot(x - 110, (y - 6.5) * 1.1) < 4.6) t = STONE;
+  if (x >= 108 && x <= 112 && y >= 20 && y <= 24) t = SAND;
+  setT(x, y, t); reserve(x, y);
+  const r = hash(x, y, 7), j = { dx: Math.round((hash(x, y, 8) - 0.5) * 6) };
+  const clear = (Math.abs(x - 110) < 5 && y > 11 && y < 20) || Math.abs(x - 110) < 2 || t === STONE;
+  if (t === SEA && !edge && r < 0.035) props.push({ k: r < 0.015 ? 'bigrock' : 'rock', x: x * TS + 8, y: y * TS + 13 });
+  if (t === SEA || clear) continue;
+  if (r < 0.06) round(r < 0.02 ? 'bigrock' : 'rock', x, y, j);
+  else if (r < 0.09) round('dead', x, y, j);
+  else if (r < 0.14) props.push({ k: r < 0.11 ? 'bones' : t === GRASS ? 'bush' : 'log', x: x * TS + 8, y: y * TS + 13 });
+}
+for (let y = 4; y <= 5; y++) for (let x = 109; x <= 111; x++) setSolid(x, y, 1);
+props.push({ k: 'lighthouse', x: 110.5 * TS, y: 6 * TS - 2 });
+lights.push({ x: 110.5 * TS, y: 6 * TS - 80, r: 80, beacon: true }, { x: 110.5 * TS, y: 6 * TS - 10, r: 26, beacon: true });
+prop('tent', 106, 13); prop('tent', 114, 13); prop('tent', 106, 18, { dx: -4 }); prop('crate', 113, 17); prop('barrel', 114, 17, { dx: -2 }); prop('barrel', 107, 15); prop('crate', 108, 13, { dy: -4 });
+deco('net', 112, 13); deco('net', 105, 16, { dx: 4 }); deco('bones', 111, 18); deco('log', 109, 17, { dx: 6 }); deco('log', 111, 15);
+prop('skullpike', 107, 20, { solid: false }); prop('skullpike', 113, 20, { solid: false }); prop('gibbet', 115, 19);
+props.push({ k: 'boat', x: 110 * TS + 8, y: 25 * TS + 6 });
+Object.assign(PL, { rockLand: [110, 23], rockBoat: [110, 24], lookout: [110, 21], rfire: [110, 16], cage: [104, 15], rchest: [116, 15], carrow: [110, 9], lamp: [110, 6], lintel: [108, 6], bosun: [112, 15] });
+setSolid(104, 15, 1); setSolid(110, 16, 0);
+
 // ---------------------------------------------------------------- scatter the wilds
 for (let ty = 0; ty < ROWS; ty++) for (let tx = 0; tx < MW; tx++) {
   const t = tileAt(tx, ty), r = hash(tx, ty, 7), j = { dx: Math.round((hash(tx, ty, 8) - 0.5) * 6), dy: Math.round((hash(tx, ty, 9) - 0.5) * 4) };
@@ -187,24 +254,40 @@ for (let ty = 0; ty < ROWS; ty++) for (let tx = 0; tx < MW; tx++) {
     continue;
   }
   if (reserved[idx(tx, ty)] || solidM[idx(tx, ty)]) continue;
+  const r2 = hash(tx, ty, 12), pick = (list) => list[Math.floor(r2 * list.length)];
+  const lone = (k) => props.push({ k, x: tx * TS + 8 + j.dx, y: ty * TS + 13 + j.dy });
   if (t === FOREST) {
-    if (r < 0.2) round(r < 0.1 ? 'pine0' : 'pine1', tx, ty, j);
-    else if (r < 0.24) round('oak', tx, ty, j);
-    else if (r < 0.26) round('rock', tx, ty, j);
-    else if (r < 0.33) props.push({ k: 'bush', x: tx * TS + 8 + j.dx, y: ty * TS + 13 });
+    if (r < 0.2) round(pick(['pine0', 'pine1', 'pine2', 'pine4', 'pine5', 'pine0f', 'pine1f', 'pine2f', 'pine4f', 'pine3']), tx, ty, j);
+    else if (r < 0.24) round(pick(['oak', 'oak2', 'oakf', 'oak1', 'dead', 'deadf']), tx, ty, j);
+    else if (r < 0.26) round(pick(['rock', 'rockf', 'bigrock']), tx, ty, j);
+    else if (r < 0.31) lone('bush');
+    else if (r < 0.38) lone('fern');
+    else if (r < 0.395) round(pick(['stump', 'stumpf']), tx, ty, j);
+    else if (r < 0.41) lone(pick(['log', 'logf']));
+    else if (r < 0.425) lone('shroom');
+    else if (r < 0.43) lone('bones');
   } else if (t === GRASS) {
-    if (r < 0.025) round('oak', tx, ty, j);
-    else if (r < 0.045) round('pine1', tx, ty, j);
-    else if (r < 0.06) round(r < 0.05 ? 'bigrock' : 'rock', tx, ty, j);
-    else if (r < 0.09) props.push({ k: 'bush', x: tx * TS + 8 + j.dx, y: ty * TS + 13 });
+    if (r < 0.022) round(pick(['oak', 'oak1', 'oak1f', 'oak2', 'dead']), tx, ty, j);
+    else if (r < 0.04) round(pick(['pine1', 'pine3', 'pine2', 'pine4f']), tx, ty, j);
+    else if (r < 0.058) round(pick(['bigrock', 'rock', 'rock', 'rockf']), tx, ty, j);
+    else if (r < 0.08) lone('bush');
+    else if (r < 0.092) round(pick(['stump', 'stumpf']), tx, ty, j);
+    else if (r < 0.1) lone(pick(['log', 'logf']));
+    else if (r < 0.106) lone('bones');
+    else if (r < 0.11) round('deadf', tx, ty, j);
   } else if (t === FEN) {
-    if (r < 0.05) round('dead', tx, ty, j);
-    else if (r < 0.07) round('rock', tx, ty, j);
+    if (r < 0.055) round(pick(['dead', 'deadf', 'dead']), tx, ty, j);
+    else if (r < 0.075) round(pick(['rock', 'rockf']), tx, ty, j);
     else if (r < 0.2) props.push({ k: 'reeds', x: tx * TS + 8 + j.dx, y: ty * TS + 14 });
+    else if (r < 0.215) lone('bones');
+    else if (r < 0.225) lone(pick(['log', 'logf']));
   } else if (t === BOG) {
-    if (r < 0.03) round('dead', tx, ty, j);
+    if (r < 0.03) round(pick(['dead', 'deadf']), tx, ty, j);
     else if (r < 0.22) props.push({ k: 'reeds', x: tx * TS + 8 + j.dx, y: ty * TS + 14 });
-  } else if (t === SAND && r < 0.04) round('rock', tx, ty, j);
+  } else if (t === SAND) {
+    if (r < 0.04) round(pick(['rock', 'rockf']), tx, ty, j);
+    else if (r < 0.06) lone(pick(['bones', 'log']));
+  }
 }
 
 export const herbs = [];
@@ -221,18 +304,37 @@ export const spawns = [
   ['drowned', 53, 66], ['drowned', 57, 70], ['drowned', 64, 72], ['drowned', 68, 62], ['drowned', 84, 70],
   ['drowned', 85, 65, 'halvard'], ['drowned', 60, 76], ['drowned', 77, 78], ['drowned', 82, 76],
   ['skeleton', 67, 71, null, 'night'], ['skeleton', 81, 71, null, 'night'], ['skeleton', 74, 76, null, 'night'],
-  ['bandit', 24, 21, 'sentry'], ['bandit', 21, 16, 'crow1'], ['bandit', 27, 15, 'crow2'], ['bandit', 22, 19, 'crow3'],
+  ['bandit', 24, 21, 'sentry'], ['bandit', 21, 16, 'crow1'], ['cutthroat', 27, 15, 'crow2'], ['bandit', 22, 19, 'crow3'],
   ['archer', 27, 12, 'crow4'], ['varga', 24, 14, 'varga'],
-  ['skeleton', 105, 37, 'cs1'], ['skeleton', 115, 37, 'cs2'], ['wight', 110, 35, 'wight'],
+  ['bonebow', 105, 37, 'cs1'], ['knight', 115, 37, 'cs2'], ['skeleton', 107, 40, 'cs3'], ['wight', 110, 35, 'wight'],
+  // boars root on the heath; spiders keep to the deep wood; the fen has its own tenants
+  ['boar', 16, 48], ['boar', 62, 53], ['boar', 76, 50], ['boar', 89, 41], ['boar', 20, 44],
+  ['spider', 34, 22], ['spider', 36, 24], ['spider', 50, 26], ['spider', 66, 16], ['spider', 68, 18], ['spider', 84, 22], ['spider', 12, 22], ['spider', 10, 20], ['spider', 33, 8],
+  ['toad', 55, 69], ['toad', 66, 66], ['toad', 80, 78], ['toad', 88, 66], ['toad', 71, 59],
+  ['wisp', 60, 72, null, 'night'], ['wisp', 78, 74, null, 'night'], ['wisp', 70, 60, null, 'night'], ['wisp', 85, 72, null, 'night'],
+  ['ghoul', 72, 72, null, 'night'], ['ghoul', 58, 62, null, 'night'], ['bonebow', 76, 66, null, 'night'], ['knight', 74, 67, null, 'night'],
+  ['cutthroat', 58, 45, 'cut1'], ['cutthroat', 60, 44, 'cut2'], ['poacher', 57, 41, 'cut3'],
+  ['cutthroat', 26, 18, 'crow5'],
+  // mini-bosses, each with a price on the head
+  ['ox', 14, 32, 'ox'], ['cutthroat', 12, 33, 'oxman1'], ['poacher', 16, 31, 'oxman2'],
+  ['greymaw', 80, 13, 'greymaw'], ['wolf', 78, 13], ['wolf', 82, 14], ['wolf', 80, 15],
+  ['nettle', 89, 72, 'nettle'], ['toad', 87, 72], ['drowned', 91, 72],
+  // Gallows Rock
+  ['wrecker', 110, 21, 'lookout'], ['wrecker', 108, 15, 'wr1'], ['wrecker', 112, 17, 'wr2'], ['wrecker', 107, 17, 'wr3'], ['wrecker', 113, 11, 'wr4'], ['wrecker', 107, 11, 'wr5'],
+  ['bosun', 112, 15, 'bosun'], ['carrow', 110, 9, 'carrow'],
+  ['crab', 104, 22], ['crab', 116, 21], ['crab', 103, 10], ['crab', 118, 9], ['crab', 102, 17],
+  ['gull', 106, 23], ['gull', 115, 8], ['gull', 102, 13], ['gull', 118, 16],
 ];
 
-export function zoneOf(px) {
+export function zoneOf(px, py = 0) {
+  if (px >= ROCK.x0 * TS && py < (ROCK.y1 + 1) * TS) return { id: 'rock', x: ROCK.x0 * TS, y: ROCK.y0 * TS, w: (ROCK.x1 - ROCK.x0 + 1) * TS, h: (ROCK.y1 - ROCK.y0 + 1) * TS };
   return px >= CR.x0 * TS
     ? { id: 'crypt', x: CR.x0 * TS, y: CR.y0 * TS, w: (CR.x1 - CR.x0 + 1) * TS, h: (CR.y1 - CR.y0 + 1) * TS }
     : { id: 'main', x: 0, y: 0, w: MW * TS, h: ROWS * TS };
 }
 export function regionAt(px, py) {
   const tx = px / TS, ty = py / TS;
+  if (px >= ROCK.x0 * TS && py < (ROCK.y1 + 1) * TS) return 'rock';
   if (px >= CR.x0 * TS) return 'crypt';
   if (tx > V.x0 && tx < V.x1 + 1 && ty > V.y0 && ty < V.y1 + 1) return 'village';
   if (Math.hypot(tx - CX, ty - CY) < 9.5) return 'chapel';
@@ -250,7 +352,7 @@ export function buildGround() {
   const c = canvas(WW, WH), x = c.getContext('2d');
   const img = x.createImageData(WW, WH), d = img.data;
   const PALS = {
-    [GRASS]: ['#46603c', '#3f573a', '#527044', '#374d34'], [FOREST]: ['#2f3d2c', '#293527', '#374733', '#232d22'],
+    [GRASS]: ['#3d5137', '#364934', '#475e3c', '#2d3d2e'], [FOREST]: ['#2f3d2c', '#293527', '#374733', '#232d22'],
     [FEN]: ['#43503a', '#3a4636', '#4f5c40', '#333d30'], [DIRT]: ['#5e4d3c', '#54443a', '#6b5846', '#4a3c32'],
     [SAND]: ['#857a62', '#7a705a', '#91866c', '#6e6452'], [SEA]: ['#1f3644', '#1b303d', '#25404f', '#182a36'],
     [BOG]: ['#35453a', '#2f3e36', '#42543f', '#283530'], [DEEP]: ['#1c2a2e', '#18252a', '#223236', '#152024'],
@@ -287,7 +389,12 @@ export function buildGround() {
     if (t === GRASS || t === FOREST || t === FEN) {
       const dk = t === GRASS ? '#2f4430' : t === FOREST ? '#1e281e' : '#2c362a';
       if (h1 < 0.55) { p(a - 1, b - 1, 1, 1, dk); p(a, b, 1, 1, dk); p(a + 1, b - 1, 1, 1, dk); }
-      if (t === GRASS && h1 > 0.93) { p(a, b + 1, 1, 2, '#3a5a3a'); p(a - 1, b, 3, 1, '#8a84a8'); p(a, b - 1, 1, 3, '#8a84a8'); }
+      if (t === GRASS && h1 > 0.9) { p(a, b, 1, 3, '#6a6a44'); p(a + 2, b + 1, 1, 2, '#5a5a3a'); p(a - 2, b + 1, 1, 2, '#74704a'); }
+      if (t === GRASS && h1 > 0.6 && h1 < 0.66) { p(a, b, 2, 1, '#5c5e62'); p(a + 3, b + 2, 1, 1, '#4a4c50'); }
+      if (t === GRASS && h2 > 0.93) { p(a - 2, b, 5, 3, '#33422f'); p(a - 1, b - 1, 3, 5, '#33422f'); }
+      if (t === FOREST && h2 > 0.8) { p(a, b, 1, 1, '#4a3a22'); p(a + 3, b + 1, 1, 1, '#5a4426'); p(a - 2, b + 2, 1, 1, '#3e3220'); p(a + 1, b - 2, 1, 1, '#5a4426'); }
+      if (t === FOREST && h3 > 0.9) { p(a - 3, b, 7, 1, '#1a221a'); p(a - 1, b + 1, 4, 1, '#1a221a'); }
+      if (t === FEN && h2 > 0.9) { p(a - 2, b, 6, 2, '#222c2c'); p(a - 1, b - 1, 4, 4, '#222c2c'); p(a, b, 2, 1, '#3a4a4a'); }
       if (t === FOREST && h1 > 0.88) { p(a, b, 2, 1, '#6a4a3a'); p(a, b - 1, 2, 1, '#8a5a44'); p(a, b + 1, 1, 1, '#c8c0a8'); }
       if (t === FEN && h1 > 0.85) { p(a, b, 3, 1, '#28302a'); p(a + 1, b + 1, 2, 1, '#28302a'); }
     } else if (t === DIRT) {
@@ -295,6 +402,8 @@ export function buildGround() {
         const u = bx + 2 + Math.floor(hash(tx, ty, 60 + k) * 12), v = by + 2 + Math.floor(hash(tx, ty, 65 + k) * 12);
         p(u, v, 2, 1, '#74624e'); p(u, v + 1, 2, 1, '#44372e');
       }
+      if (h1 > 0.7) { p(bx + 3, by + 5 + Math.floor(h2 * 6), 10, 1, '#3e332b'); p(bx + 5, by + 6 + Math.floor(h2 * 6), 6, 1, '#352b25'); }
+      if (h3 > 0.92) { p(a, b, 4, 2, '#2e3438'); p(a + 1, b, 2, 1, '#4a545a'); }
     } else if (t === PLANK) {
       for (let k = 0; k < 4; k++) {
         const o = Math.round((hash(tx, ty, 70 + k) - 0.5) * 2);
@@ -307,7 +416,7 @@ export function buildGround() {
       p(bx, by, 16, 1, dk); p(bx, by + 8, 16, 1, dk); p(bx + 4, by, 1, 8, dk); p(bx + 12, by + 8, 1, 8, dk);
       if (h1 < 0.3) { p(a, b, 3, 1, dk); p(a + 2, b + 1, 2, 1, dk); }
       if (t === STONE && h1 > 0.75) p(a, b, 3, 2, '#44563e');
-    } else if (t === SAND && h1 < 0.3) p(a, b, 2, 1, '#5e5648');
+    } else if (t === SAND) { if (h1 < 0.3) p(a, b, 2, 1, '#5e5648'); if (h1 > 0.9) { p(a, b, 3, 1, '#2e3a34'); p(a + 1, b + 1, 3, 1, '#3a4a40'); } if (h2 > 0.95) { p(a, b, 2, 2, '#c8c0a8'); p(a, b, 1, 1, '#8a8478'); } }
   }
   return c;
 }

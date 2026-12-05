@@ -37,17 +37,42 @@ const angDiff = (a, b) => { let d = a - b; while (d > Math.PI) d -= Math.PI * 2;
 const dirOf = (a) => (Math.abs(Math.cos(a)) > Math.abs(Math.sin(a)) ? (Math.cos(a) > 0 ? 'right' : 'left') : (Math.sin(a) > 0 ? 'down' : 'up'));
 
 // ---------------------------------------------------------------- data
+// style: how it moves (melee / pack / ranged / skirmish)      moves: [attack, min distance, max distance, weight]
+// guard: parries frontal blows   combo: chained swings   dodge: springs back   tough: shrugs off light hits   shell: armoured front
+const RED = '#8a2a30';
 const MON = {
-  // pack: circles and takes turns lunging     guard: parries blows from the front     combo: chained swings
-  // dodge: chance to spring back from a swing  tough: only heavy blows stagger         lurch: sudden long grab
-  wolf: { name: 'Wolf', hp: 34, dmg: 11, spd: 70, range: 58, wind: 0.42, rec: 0.5, aggro: 100, xp: 14, lunge: 230, r: 5, team: 'mon', blood: '#8a2a30', pack: true },
-  bandit: { name: 'Crow', look: 'bandit', hp: 58, dmg: 14, spd: 50, range: 21, wind: 0.42, rec: 0.6, aggro: 90, xp: 24, blade: 11, team: 'bandit', blood: '#8a2a30', guard: 2, combo: 2, dodge: 0.3 },
-  archer: { name: 'Crow archer', look: 'archer', hp: 34, dmg: 13, spd: 46, range: 124, keep: 70, wind: 0.7, rec: 0.9, aggro: 136, xp: 24, ranged: true, team: 'bandit', blood: '#8a2a30' },
-  varga: { name: 'Varga, the Crow', look: 'varga', hp: 230, dmg: 19, spd: 58, range: 23, wind: 0.34, rec: 0.5, aggro: 120, xp: 110, blade: 13, boss: true, team: 'bandit', blood: '#8a2a30', guard: 3, combo: 3, dodge: 0.5 },
-  drowned: { name: 'Drowned', look: 'drowned', hp: 84, dmg: 19, spd: 30, range: 21, wind: 0.66, rec: 0.9, aggro: 80, xp: 22, blade: 0, team: 'mon', blood: '#3f6a55', tough: true, lurch: 175 },
-  skeleton: { name: 'Risen', look: 'skeleton', hp: 52, dmg: 15, spd: 50, range: 21, wind: 0.4, rec: 0.7, aggro: 110, xp: 24, blade: 11, team: 'mon', blood: '#cfc8b4', combo: 3 },
-  wight: { name: 'Sir Aldric, the Sworn', hp: 480, dmg: 25, spd: 40, range: 30, wind: 0.6, rec: 0.7, aggro: 200, xp: 250, blade: 19, boss: true, team: 'mon', blood: '#7fd8e8', arc: 1.7, combo: 2, toll: 50 },
+  wolf: { name: 'Wolf', beast: 'wolf', hp: 34, dmg: 11, spd: 70, wind: 0.42, rec: 0.5, aggro: 100, xp: 14, lunge: 230, r: 5, style: 'pack', moves: [['lunge', 0, 58, 1]] },
+  boar: { name: 'Boar', beast: 'boar', hp: 78, dmg: 17, spd: 46, range: 19, wind: 0.5, rec: 0.9, aggro: 86, xp: 26, r: 6, tough: true, style: 'melee', moves: [['charge', 38, 130, 3], ['swing', 0, 19, 1]] },
+  spider: { name: 'Wood spider', beast: 'spider', hp: 26, dmg: 9, spd: 68, wind: 0.34, rec: 0.5, aggro: 92, xp: 14, r: 4, style: 'skirmish', keep: 52, pool: 'web', blood: '#5a6a3a', moves: [['spit', 30, 96, 2], ['leap', 18, 70, 2]] },
+  toad: { name: 'Bog toad', beast: 'toad', hp: 46, dmg: 12, spd: 32, wind: 0.6, rec: 1.0, aggro: 100, xp: 18, r: 5, style: 'skirmish', keep: 66, pool: 'poison', blood: '#5a8a4a', moves: [['spit', 30, 112, 3], ['leap', 0, 44, 1]] },
+  wisp: { name: 'Corpse-light', beast: 'wisp', hp: 22, dmg: 14, spd: 44, wind: 0.7, rec: 0.8, aggro: 112, xp: 20, r: 3, fly: true, glow: '110,230,200', style: 'skirmish', keep: 72, blood: '#8ff0d8', moves: [['orb', 30, 132, 3], ['blink', 0, 64, 2]] },
+  gull: { name: 'Reef gull', beast: 'gull', hp: 16, dmg: 8, spd: 84, wind: 0.34, rec: 0.4, aggro: 112, xp: 8, lunge: 240, r: 4, fly: true, style: 'pack', ring: 56, moves: [['lunge', 0, 72, 1]] },
+  crab: { name: 'Reef crab', beast: 'crab', hp: 62, dmg: 16, spd: 40, range: 17, wind: 0.4, rec: 0.7, aggro: 72, xp: 20, r: 6, shell: true, turn: 1.7, style: 'melee', blood: '#8a6a5e', moves: [['swing', 0, 17, 1]] },
+  bandit: { name: 'Crow', look: 'bandit', hp: 58, dmg: 14, spd: 50, range: 21, wind: 0.42, rec: 0.6, aggro: 90, xp: 24, blade: 11, team: 'bandit', guard: 2, combo: 2, dodge: 0.3 },
+  archer: { name: 'Crow archer', look: 'archer', hp: 34, dmg: 13, spd: 46, keep: 70, wind: 0.7, rec: 0.9, aggro: 136, xp: 24, team: 'bandit', style: 'ranged', moves: [['shot', 36, 124, 1]] },
+  cutthroat: { name: 'Cutthroat', look: 'cutthroat', hp: 50, dmg: 13, spd: 62, range: 19, wind: 0.32, rec: 0.45, aggro: 98, xp: 26, blade: 8, combo: 2, dodge: 0.5, moves: [['dash', 36, 100, 2], ['swing', 0, 19, 2]] },
+  poacher: { name: 'Poacher', look: 'poacher', hp: 36, dmg: 12, spd: 48, keep: 74, wind: 0.75, rec: 0.9, aggro: 136, xp: 24, style: 'ranged', moves: [['shot', 36, 128, 2], ['volley', 36, 110, 1]] },
+  varga: { name: 'Varga, the Crow', look: 'varga', hp: 230, dmg: 19, spd: 58, range: 23, wind: 0.34, rec: 0.5, aggro: 120, xp: 110, blade: 13, boss: true, team: 'bandit', guard: 3, combo: 3, dodge: 0.5, moves: [['dash', 56, 112, 2], ['swing', 0, 23, 4], ['spin', 0, 26, 1]] },
+  drowned: { name: 'Drowned', look: 'drowned', hp: 84, dmg: 19, spd: 30, range: 21, wind: 0.66, rec: 0.9, aggro: 80, xp: 22, blade: 0, blood: '#3f6a55', tough: true, lurch: 175, moves: [['lurch', 34, 74, 2], ['swing', 0, 21, 2]] },
+  ghoul: { name: 'Ghoul', look: 'ghoul', hp: 60, dmg: 16, spd: 66, range: 19, wind: 0.3, rec: 0.5, aggro: 124, xp: 28, combo: 2, dodge: 0.3, blood: '#5a2a2c', moves: [['leap', 40, 104, 2], ['swing', 0, 19, 2]] },
+  skeleton: { name: 'Risen', look: 'skeleton', hp: 52, dmg: 15, spd: 50, range: 21, wind: 0.4, rec: 0.7, aggro: 110, xp: 24, blade: 11, blood: '#cfc8b4', combo: 3 },
+  bonebow: { name: 'Risen archer', look: 'bonebow', hp: 36, dmg: 12, spd: 42, keep: 78, wind: 0.8, rec: 1.0, aggro: 140, xp: 26, blood: '#cfc8b4', style: 'ranged', moves: [['volley', 36, 132, 1], ['shot', 36, 132, 2]] },
+  knight: { name: 'Sworn knight', look: 'knight', hp: 120, dmg: 20, spd: 36, range: 23, wind: 0.5, rec: 0.7, aggro: 104, xp: 46, blade: 13, guard: 4, tough: true, combo: 2, blood: '#cfc8b4', moves: [['swing', 0, 22, 3], ['spin', 0, 27, 1]] },
+  wrecker: { name: 'Wrecker', look: 'wrecker', hp: 62, dmg: 15, spd: 50, range: 21, wind: 0.42, rec: 0.6, aggro: 92, xp: 26, blade: 10, team: 'wrecker', combo: 2, moves: [['hook', 44, 122, 2], ['swing', 0, 21, 3]] },
+  // mini-bosses
+  greymaw: { name: 'Greymaw, the Pack Mother', beast: 'alpha', hp: 270, dmg: 17, spd: 80, wind: 0.38, rec: 0.42, aggro: 124, xp: 130, lunge: 255, r: 8, boss: true, mini: true, style: 'pack', ring: 52, summon: 'wolf', moves: [['lunge', 0, 66, 4], ['summon', 0, 220, 1]] },
+  ox: { name: 'The Ox', look: 'brute', scale: 1.4, hp: 340, dmg: 26, spd: 40, range: 27, wind: 0.7, rec: 0.9, aggro: 112, xp: 140, blade: 16, arc: 1.5, r: 7, boss: true, mini: true, moves: [['slam', 22, 96, 3], ['swing', 0, 27, 2], ['spin', 0, 31, 1]] },
+  nettle: { name: 'Old Nettle', look: 'hag', hp: 230, dmg: 18, spd: 46, wind: 0.6, rec: 0.7, aggro: 132, xp: 140, boss: true, mini: true, style: 'skirmish', keep: 82, pool: 'poison', summon: 'toad', blood: '#5a8a4a', glow: '160,230,90', moves: [['orb', 30, 152, 3], ['blink', 0, 72, 3], ['summon', 0, 220, 1], ['spit', 40, 122, 2]] },
+  bosun: { name: 'The Bosun', look: 'brute', scale: 1.3, hp: 270, dmg: 22, spd: 44, range: 26, wind: 0.6, rec: 0.8, aggro: 100, xp: 120, blade: 15, arc: 1.4, r: 7, boss: true, mini: true, team: 'wrecker', moves: [['slam', 22, 86, 2], ['swing', 0, 26, 3], ['hook', 50, 124, 2]] },
+  // bosses
+  carrow: { name: 'Mother Carrow', look: 'carrow', hp: 430, dmg: 22, spd: 54, range: 24, wind: 0.4, rec: 0.55, aggro: 160, xp: 300, blade: 15, boss: true, team: 'wrecker', combo: 3, dodge: 0.5, summon: 'gull', moves: [['hook', 50, 142, 3], ['swing', 0, 24, 4], ['spin', 0, 28, 1], ['summon', 0, 220, 1], ['volley', 60, 150, 1]] },
+  wight: { name: 'Sir Aldric, the Sworn', hp: 480, dmg: 25, spd: 40, range: 30, wind: 0.6, rec: 0.7, aggro: 200, xp: 250, blade: 19, boss: true, blood: '#7fd8e8', arc: 1.7, combo: 2, toll: 50, summon: 'skeleton', moves: [['swing', 0, 28, 4], ['toll', 0, 50, 1.5], ['summon', 0, 220, 0.6]] },
 };
+for (const k in MON) { const d = MON[k]; d.team ??= 'mon'; d.blood ??= RED; d.style ??= 'melee'; d.range ??= 18; d.moves ??= [['swing', 0, d.range * 0.9, 1]]; }
+// how long each attack is telegraphed, relative to the creature's own wind-up
+const WK = { swing: 1, lunge: 1, lurch: 1.25, dash: 1.1, shot: 1, volley: 1.4, toll: 1.5, slam: 1.6, charge: 1.7, spit: 1, orb: 1.2, leap: 1.1, spin: 1.5, hook: 1.2, summon: 1.6, blink: 0.6 };
+// rushing attacks: [duration, speed (0 = the creature's own), damage multiplier, hit radius]
+const RUSH = { lunge: [0.27, 0, 1, 10], lurch: [0.36, 0, 1.2, 12], dash: [0.34, 270, 1, 10], charge: [0.85, 215, 1.35, 12] };
 // weapon classes: how a weapon handles matters more than its numbers
 //   dur: length of a swing   hitAt: when it lands   arc: half-width of what it hits   sweep: how far the blade travels
 //   st: stamina   kb: knockback   step: lunge forward   ramp: combo damage gain per chained blow
@@ -56,12 +81,12 @@ const WCLASS = {
   sword: { label: 'SWORD', dur: 0.36, hitAt: 0.3, arc: 1.3, sweep: 1.5, st: 11, kb: 1, step: 34, ramp: 0.18 },
   dagger: { label: 'DAGGER', dur: 0.22, hitAt: 0.3, arc: 0.85, sweep: 0.9, st: 6, kb: 0.3, step: 85, ramp: 0.08, light: true },
   spear: { label: 'SPEAR', dur: 0.46, hitAt: 0.36, arc: 0.3, sweep: 0, st: 14, kb: 1.6, step: 12, ramp: 0.1, thrust: true },
-  axe: { label: 'AXE', dur: 0.62, hitAt: 0.46, arc: 2.5, sweep: 2.6, st: 23, kb: 2.1, step: 18, ramp: 0.25, crush: true },
+  axe: { label: 'AXE', dur: 0.5, hitAt: 0.34, arc: 2.5, sweep: 2.6, st: 23, kb: 2.1, step: 18, ramp: 0.25, crush: true },
 };
 const frames = {};
 for (const k in art.LOOKS) frames[k] = art.human(art.LOOKS[k]);
-const AREA = { shore: 'The Drowned Shore', heath: 'The Grey Heath', wood: 'The Wolfwood', village: 'Mournstead', fen: 'The Grey Fen', chapel: 'Saint Ysolde\'s Chapel', roost: 'The Crow\'s Roost', crypt: 'Crypt of the Sworn' };
-const FOG = { shore: 0.3, heath: 0.14, wood: 0.26, village: 0.07, fen: 0.62, chapel: 0.5, roost: 0.16, crypt: 0.22 };
+const AREA = { rock: 'Gallows Rock', shore: 'The Drowned Shore', heath: 'The Grey Heath', wood: 'The Wolfwood', village: 'Mournstead', fen: 'The Grey Fen', chapel: 'Saint Ysolde\'s Chapel', roost: 'The Crow\'s Roost', crypt: 'Crypt of the Sworn' };
+const FOG = { rock: 0.4, shore: 0.3, heath: 0.14, wood: 0.26, village: 0.07, fen: 0.62, chapel: 0.5, roost: 0.16, crypt: 0.22 };
 const SAVE_KEY = 'ruesteli-rpg-v1';
 
 function newState() {
@@ -81,7 +106,7 @@ function loadSave() {
 }
 function save() {
   if (P.dead) return;
-  G.pos = world.zoneOf(P.x).id === 'main' && !anyHostileNear(150) ? { x: P.x, y: P.y } : G.pos;
+  G.pos = world.zoneOf(P.x, P.y).id === 'main' && !anyHostileNear(150) ? { x: P.x, y: P.y } : G.pos;
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(G)); hasSave = true; } catch { /* storage blocked */ }
 }
 let hasSave = !!loadSave();
@@ -92,7 +117,7 @@ const maxSt = () => 70 + G.p.end * 10;
 const weapon = () => ITEMS[G.p.weapon];
 const wcls = () => WCLASS[weapon().cls] || WCLASS.sword;
 const damage = () => weapon().dmg + G.p.str * 1.5;
-const armor = () => ITEMS[G.p.armor].def + (G.p.perks.oath ? 1 : 0);
+const armor = () => ITEMS[G.p.armor].def + (G.p.perks.oath ? 1 : 0) + (G.p.perks.ironskin ? 2 : 0);
 const xpNeed = (l = G.p.lvl) => Math.round(40 * Math.pow(l, 1.6));
 const hour = () => Math.floor(G.time / 60) % 24;
 const isNight = () => hour() >= 21 || hour() < 5;
@@ -100,7 +125,7 @@ const isNight = () => hour() >= 21 || hour() < 5;
 // ---------------------------------------------------------------- runtime
 const P = { x: 0, y: 0, aim: Math.PI / 2, st: 100, stDelay: 0, atk: null, combo: 0, comboT: 0, queue: false, rollT: 0, rollDx: 0, rollDy: 1,
   blocking: false, blockT: 0, hurtT: 0, inv: 0, walkT: 0, moving: false, dead: false, kx: 0, ky: 0, potionCd: 0, hpLag: 80 };
-let actors = [], things = [], particles = [], floaters = [], arrows = [], toasts = [];
+let actors = [], things = [], particles = [], floaters = [], arrows = [], toasts = [], zones = [];
 const cam = { x: 0, y: 0 };
 let mode = 'title', t = 0, hitstop = 0, shake = 0, fade = null, saveT = 0, stFlash = 0, hintT = 0;
 let dlg = null, menu = null, card = null, pendingEnd = false;
@@ -145,7 +170,11 @@ const A = {
     }
   },
   learn(perk, cost) { G.p.lp -= cost; G.p.perks[perk] = 1; if (perk === 'oath') G.p.hp = maxHp(); toast(`LEARNED: ${PERKS[perk].name}`, GOLD); audio.sfx.level(); },
-  end() { pendingEnd = true; },
+  end() { pendingEnd = 1; },
+  end2() { pendingEnd = 2; },
+  hurt: () => G.p.hp < maxHp(),
+  heal() { G.p.hp = maxHp(); audio.sfx.drink(); burst(P.x, P.y - 6, 12, { sp: 30, life: 0.8, c: ['#8fe08f', '#c8ffc8'], up: -30 }); },
+  sail(to) { const [tx, ty] = to === 'rock' ? PL.rockLand : PL.corm; teleport(px(tx), py(ty), to === 'rock' ? -Math.PI / 2 : 0); audio.sfx.splash(); },
   // a unique creature leaves the world without a fight
   vanish(id) { const a = actors.find((o) => o.id === id && !o.dead); G.dead[id] = 1; if (a) { a.dead = true; a.state = 'dead'; a.t = 2.2; audio.sfx.splash(); burst(a.x, a.y - 8, 30, { sp: 35, life: 1.8, c: ['#7fb8c8', '#cfe8ee'], up: -20 }); } },
 };
@@ -173,19 +202,23 @@ function populate(keepUnique) {
     if (kind === 'wight' && G.f.wight) continue;
     const a = spawn(kind, px(tx), py(ty), { id, night: flag === 'night' });
     if (id && NPCS[id]) a.npc = id;
+    if (id && id.startsWith('crow')) a.team = 'bandit';
     if (id === 'halvard') { a.hp = a.maxhp = 130; a.def = { ...a.def, name: 'Halvard', dmg: 19, xp: 60 }; }
   }
   if (!keepUnique) for (const id in NPCS) {
     const n = NPCS[id];
-    if (n.actor) continue;
+    if (n.actor || (!n.at && n.tx === undefined)) continue;
     const [tx, ty] = n.at ? PL[n.at] : [n.tx, n.ty];
-    actors.push({ isNpc: true, npc: id, x: px(tx), y: py(ty), frames: frames[n.look], ang: Math.PI / 2, walkT: 0, team: 'town' });
+    actors.push({ isNpc: true, npc: id, x: px(tx), y: py(ty), frames: frames[n.look], ang: Math.PI / 2, walkT: 0, team: 'town', pi: 0, pause: rand(0, 4),
+      path: n.walk ? world.WALKS[n.walk].map(([x, y]) => [px(x), py(y)]) : null });
   }
+  if (!keepUnique) for (const [tx, ty] of world.HENS) actors.push({ isNpc: true, hen: true, x: px(tx), y: py(ty), hx: px(tx), hy: py(ty), face: 1, walkT: 0, pause: rand(0, 3), ang: 0, team: 'town' });
 }
 function hostile(a) {
   if (a.dead || a.isNpc) return false;
   if (a.kind === 'wight') return !!G.f.wightWar;
   if (a.id === 'halvard') return !!G.f.halvardWar;
+  if (a.team === 'wrecker') return !!G.f.wreckWar;
   if (a.team === 'bandit') return !!G.f.banditWar || (a.id === 'varga' && G.f.duel === 'on');
   if (a.night && a.state === 'idle' && (!isNight() || G.f.wight)) return false;
   return true;
@@ -224,7 +257,7 @@ function buildThings() {
   const add = (o) => { things.push(o); return o; };
   const fire = (key) => { const [tx, ty] = PL[key]; world.setSolid(tx, ty, 1);
     add({ kind: 'fire', x: px(tx), y: py(ty), r: 24, label: () => 'REST', use: () => openDialog('fire') }); };
-  ['fireG', 'vfire', 'bfire', 'mfire'].forEach(fire);
+  ['fireG', 'vfire', 'bfire', 'mfire', 'rfire'].forEach(fire);
 
   const chest = (id, key, loot, onOpen) => { const [tx, ty] = PL[key]; world.setSolid(tx, ty, 1);
     add({ kind: 'chest', id, x: px(tx), y: py(ty), r: 22, spr: () => art.prop[G.taken[id] ? 'chestOpen' : 'chest'],
@@ -241,6 +274,23 @@ function buildThings() {
   chest('c_crows', 'bChest', { gold: 30, crate: 1 }, () => {
     if (!G.f.banditWar && actors.some((a) => a.team === 'bandit' && !a.dead)) { G.f.banditWar = 1; G.f.duel = null; toast('"THIEF! CROWS, TO ME!"', BLOOD); audio.sfx.growl(); }
   });
+
+  chest('c_wreck', 'rchest', { gold: 60, logpage: 1, stiletto: 1 }, () => {
+    const seen = actors.some((a) => a.team === 'wrecker' && !a.dead && Math.hypot(a.x - P.x, a.y - P.y) < (isNight() ? 50 : 400));
+    if (!G.f.wreckWar && seen) { G.f.wreckWar = 1; toast('"HANDS OFF THE TAKINGS! GUT THEM!"', BLOOD); audio.sfx.growl(); }
+    if (G.q.light) A.journal('light', 'In the wreckers\' chest: a torn page of the keeper\'s log. "The true light is bone, never weed. Bone opens the signal and blood closes it."');
+  });
+  add({ kind: 'sign', x: px(PL.board[0]), y: py(PL.board[1] - 1), r: 24, label: () => 'READ NOTICES', use: () => showText('Three notices, nailed over older ones. "BY ORDER OF THE GATE: SILVER FOR THE HEAD OF THE OX, WHO TAKES TOLL IN THE WEST WOOD. FOR THE WOLF GREYMAW, NORTH-EAST WHERE THE WOOD GOES BLACK. FOR THE HAG NETTLE, IN THE FEN BEYOND THE ISLET. SEE BRANN."', () => {
+    if (!G.q.bounty) A.journal('bounty', 'Three bounties are posted in Mournstead, paid by Brann: the Ox (a toll camp in the west wood, off the wolf trail), the wolf Greymaw (far north-east of the Wolfwood), and the hag Old Nettle (in the fen, east past the islet). Marta at the stew stall knows more about each.');
+  }) });
+  add({ kind: 'sign', x: px(PL.jetty[0]), y: py(58), r: 20, flat: true, label: () => (G.f.ferry ? 'BOARD THE BOAT' : null), use: () => A.sail('rock') });
+  add({ kind: 'sign', x: px(PL.rockBoat[0]), y: py(PL.rockBoat[1]), r: 24, label: () => 'ROW BACK TO THE COAST', use: () => A.sail('shore') });
+  add({ kind: 'sign', x: px(PL.lintel[0]), y: py(PL.lintel[1]), r: 18, label: () => 'READ', use: () => showText('Cut into the stone beside the door, worn nearly smooth: "BETWEEN THE FIRST LIGHT AND THE LAST, HOLD THE DARK FOR TWO BREATHS." Below it, newer and cruder: "TOUCH THE WHEEL AND FEED THE CRABS - C."', () => {
+    if (G.q.light) A.journal('light', 'Carved at the lighthouse door: "Between the first light and the last, hold the dark for two breaths."');
+  }) });
+  add({ kind: 'sign', x: px(PL.lamp[0]), y: py(PL.lamp[1]), r: 20, label: () => (G.f.light ? null : 'THE LAMP WHEEL'), use: () => openDialog('lamp') });
+  add({ kind: 'cage', x: px(PL.cage[0]), y: py(PL.cage[1]) + 3, r: 0, spr: () => art.prop[G.f.eddaFree ? 'cageOpen' : 'cage'], label: () => null, use() {} });
+  add({ kind: 'sign', x: px(31), y: py(52), r: 20, label: () => 'LOOK', use: () => showText('The cage has been here longer than whoever is in it. A board hangs from the post: "HE OPENED THE GATE AT NIGHT."') });
 
   world.herbs.forEach(([tx, ty], i) => add({ kind: 'herb', id: 'h' + i, x: px(tx), y: py(ty) - 3, r: 16, spr: () => (G.taken['h' + i] ? null : art.prop.herb),
     label: () => (G.taken['h' + i] ? null : 'PICK ROOT'), use() { G.taken['h' + i] = 1; A.give('herb'); } }));
@@ -298,7 +348,7 @@ function lightBrazier(kind) {
   }
 }
 function teleport(x, y, aim) {
-  fade = { t: 0, mid: () => { P.x = x; P.y = y; P.aim = aim; snapCam(); arrows = []; save(); } };
+  fade = { t: 0, mid: () => { P.x = x; P.y = y; P.aim = aim; snapCam(); arrows = []; zones = []; region = ''; save(); } };
   audio.sfx.stone();
 }
 
@@ -308,6 +358,31 @@ NPCS.fire = { name: '', greet: [['', 'You sit by the fire. For a moment the dark
   { id: 'dusk', label: 'Wait for dusk.', end: true, say: [['', 'You watch the light drain out of the sky.']], then: () => rest(19) },
   { id: 'late', label: 'Wait until the eleventh hour of night.', end: true, say: [['', 'You wait. The fire burns low. An hour before midnight, you rise.']], then: () => rest(23) },
   { id: 'warm', label: 'Only warm your hands.', end: true, say: [['', 'The warmth goes into your bones.']], then: () => rest(null) },
+] };
+const GLASS = { white: 'white', red: 'red', green: 'green', dark: 'dark' };
+const turnLamp = (k) => ({ id: 'turn_' + k, label: k === 'dark' ? 'Close the shutter. (Dark)' : `Turn to the ${k} glass.`, cond: () => !G.f.light,
+  say: () => [['', (G.lamp || []).length >= 3 ? 'The wheel clacks home. High above, the beam swings out across the water.' : `The wheel clacks. ${['One turn', 'Two turns', 'Three turns'][(G.lamp || []).length]} of four.`]],
+  then() {
+    G.lamp = [...(G.lamp || []), k]; audio.sfx.stone();
+    if (G.lamp.length < 4) return;
+    const crew = actors.some((a) => a.team === 'wrecker' && !a.dead);
+    if (G.lamp.join() === 'white,dark,dark,red') {
+      G.f.light = 'true'; shake = 5; audio.bell(0.5);
+      toast('BONE. DARK. DARK. BLOOD. THE TRUE SIGNAL BURNS.', '#ffe8b0');
+      A.journal('light', 'I set the true signal on Gallows Rock: white, dark, dark, red. Garrick should know. So, by now, do the wreckers.'); A.xp(200);
+      if (crew && !G.f.wreckWar) { G.f.wreckWar = 1; toast('DOWN IN THE CAMP, SHOUTING.', BLOOD); }
+    } else {
+      G.lamp = []; shake = 4; audio.sfx.deny();
+      toast('THE BEAM STUTTERS ACROSS THE CAMP. WRONG.', BLOOD);
+      if (crew && !G.f.wreckWar) { G.f.wreckWar = 1; toast('"SOMEBODY IS AT THE WHEEL!"', BLOOD); }
+      for (let i = 0; i < 2; i++) { const g = spawn('gull', P.x + rand(-80, 80), P.y + rand(30, 70), { temp: true }); g.state = 'chase'; }
+    }
+  } });
+NPCS.lamp = { name: '', greet: [['', 'An iron wheel beside the door turns the lamp\'s three glasses and its shutter. Four turns set a signal. The wheel is greasy with use; the green glass sits in the beam.']], topics: [
+  turnLamp('white'), turnLamp('red'), turnLamp('green'), turnLamp('dark'),
+  { id: 'smash', label: '[Smash the green glass.]', cond: () => G.dead.carrow && !G.f.light, end: true,
+    say: [['', 'With no one left to stop you, you put your pommel through the green glass. The beam goes white, and stays white.']],
+    then() { G.f.light = 'smashed'; A.journal('light', 'Carrow is dead and the green glass is broken. A plain white light burns on Gallows Rock. Garrick should know.'); A.xp(150); } },
 ] };
 const DW = 284;
 function pagesOf(lines) {
@@ -345,7 +420,7 @@ function choose(o) {
 }
 function closeDialog() {
   dlg = null; mode = 'play';
-  if (pendingEnd) { pendingEnd = false; showEnding(); }
+  if (pendingEnd) { const n = pendingEnd; pendingEnd = false; showEnding(n); }
   save();
 }
 function showText(text, after) {
@@ -388,14 +463,19 @@ function rest(h) {
     save(); toast('RESTED. PROGRESS SAVED.', '#9fc8a0');
   } };
 }
-function showEnding() {
-  const e = G.f.ending;
-  card = { lines: [
+function showEnding(n = 1) {
+  const e = G.f.ending, e2 = G.f.ending2;
+  card = { lines: n === 2 ? [
+    e2 === 'wrecker' ? 'THE GREEN LIGHT BURNS ON OVER GALLOWS ROCK, AND NOW IT BURNS FOR YOU.' : 'WHITE. DARK. DARK. RED. THE OLD SIGNAL SWEEPS THE REEF AGAIN.',
+    e2 === 'wrecker' ? 'SOMEWHERE OUT THERE A HELMSMAN TURNS TOWARD IT, GRATEFUL.' : e2 === 'purged' ? 'MOTHER CARROW LIES UNDER THE TIDE SHE FED. THE CRABS ARE THOROUGH.' : 'MOTHER CARROW IS STILL OUT THERE, POORER, AND SHE KNOWS YOUR FACE.',
+    e2 === 'wrecker' ? 'YOU CAME ASHORE A NOBODY. YOU HAVE BECOME THE THING THAT DROWNED YOU.' : 'NO SHIP WILL FOLLOW A FALSE LIGHT ONTO THIS COAST AGAIN.',
+    '', 'END OF CHAPTER TWO - THE GREY COAST IS YOURS TO WANDER.',
+  ] : [
     e === 'slain' ? 'THE BELL OF SAINT YSOLDE IS SILENT. THE THING BENEATH IT IS DUST.' : 'THE BELL OF SAINT YSOLDE IS SILENT. SIR ALDRIC SLEEPS, HIS OATH RETURNED.',
     e === 'slain' ? 'ON THE ELDER\'S FINGER, A STOLEN RING STILL TURNS. SOME DEBTS ARE ONLY POSTPONED.'
       : e === 'silence' ? 'AN OLD MAN KEEPS HIS CHAIR, AND YOU KEEP HIS SECRET. THE FEN KEEPS EVERYTHING.'
         : 'MOURNSTEAD KNOWS WHAT ITS WALLS WERE BOUGHT WITH. THEY WILL STAND ANYWAY.',
-    'YOU CAME ASHORE A NOBODY. THEY KNOW YOUR FACE NOW.', '', 'END OF THE PROOF OF CONCEPT - THE GREY COAST IS YOURS TO WANDER.',
+    'YOU CAME ASHORE A NOBODY. THEY KNOW YOUR FACE NOW.', '', 'CHAPTER TWO: THE FALSE LIGHT. OUT TO SEA, SOMETHING GREEN IS BURNING. SPEAK WITH GARRICK.',
   ], t: 0, next: 'play' };
   mode = 'card';
 }
@@ -406,7 +486,7 @@ function startAttack() {
   if (P.st < 6) { stFlash = 0.3; return; }
   let ang = input.dx || input.dy ? Math.atan2(input.dy, input.dx) : P.aim, best = null, bd = 54;
   for (const a of actors) {
-    if (a.dead || a.isNpc || dormant(a) || !(hostile(a) || a.team === 'bandit' || a.kind === 'wight')) continue;
+    if (a.dead || a.isNpc || dormant(a) || !(hostile(a) || a.team === 'bandit' || a.team === 'wrecker' || a.kind === 'wight')) continue;
     if (!hostile(a) && !(input.dx || input.dy) ) continue;
     const d = Math.hypot(a.x - P.x, a.y - P.y);
     if (d < bd && Math.abs(angDiff(Math.atan2(a.y - P.y, a.x - P.x), ang)) < 1.5) { bd = d; best = a; }
@@ -444,6 +524,7 @@ function playerStrike() {
 function hitActor(a, dmg, ang, { heavy = false, c = WCLASS.sword, tag = null } = {}) {
   if (a.team === 'bandit' && !hostile(a)) { G.f.banditWar = 1; G.f.duel = G.f.duel === 'won' ? 'won' : null; toast('THE CROWS DRAW STEEL', BLOOD); }
   if (a.id === 'halvard' && !G.f.halvardWar) { G.f.halvardWar = 1; audio.sfx.moan(); }
+  if (a.team === 'wrecker' && !G.f.wreckWar) { G.f.wreckWar = 1; toast('THE WRECKERS REACH FOR THEIR HOOKS', BLOOD); }
   if (a.kind === 'wight' && !G.f.wightWar) { G.f.wightWar = 1; G.f.met_wight = 1; audio.sfx.wail(); }
   const big = heavy || c.crush;
   // a ready foe turns aside blows that come from the front; flank them, wait for an opening, or break the guard
@@ -454,6 +535,8 @@ function hitActor(a, dmg, ang, { heavy = false, c = WCLASS.sword, tag = null } =
     if (a.guard <= 0) { a.state = 'stagger'; a.t = 1.0; a.poise = 0; audio.sfx.parry(); floater('GUARD BROKEN', a.x, a.y - 22, '#ffd870'); if (!big) return; }
     else { audio.sfx.block(); floater('PARRIED', a.x, a.y - 20, '#b8bec6'); P.kx = -Math.cos(ang) * 70; P.ky = -Math.sin(ang) * 70; P.st -= 6; P.combo = 0; P.comboT = 0; return; }
   }
+  // armoured from the front: get round it, or crack it with something heavy
+  if (a.def.shell && !big && tag !== 'BACKSTAB' && Math.abs(angDiff(ang + Math.PI, a.ang)) < 1.3) { dmg = Math.max(1, Math.round(dmg * 0.15)); floater('SHELL', a.x, a.y - 24, '#b8bec6'); audio.sfx.block(); }
   a.hp -= dmg; a.flash = 0.12;
   const kb = (heavy ? 190 : 120) * c.kb * (a.def.boss ? 0.3 : a.def.tough ? 0.5 : 1);
   a.kx = Math.cos(ang) * kb; a.ky = Math.sin(ang) * kb;
@@ -483,6 +566,14 @@ function kill(a) {
   burst(a.x, a.y - 6, 14, { sp: 80, life: 0.6, c: a.def.blood, g: 160 });
   const roll = Math.random();
   if (a.kind === 'wolf' && roll < 0.75) A.give('pelt');
+  if (['cutthroat', 'poacher', 'wrecker', 'ghoul', 'knight'].includes(a.kind)) A.give('gold', Math.floor(rand(5, 16)));
+  if (a.kind === 'toad' && roll < 0.4) A.give('herb');
+  if (a.kind === 'boar' && roll < 0.5) A.give('pelt');
+  if (a.id === 'ox') { A.give('maul'); A.give('gold', 40); if (G.q.bounty) A.journal('bounty', 'The Ox is dead. Brann owes me for it.'); }
+  if (a.id === 'greymaw') { A.give('pelt', 3); if (G.q.bounty) A.journal('bounty', 'Greymaw is dead. Brann owes me for it.'); }
+  if (a.id === 'nettle') { A.give('draught', 3); A.give('gold', 50); if (G.q.bounty) A.journal('bounty', 'Old Nettle is dead. Brann owes me for it.'); }
+  if (a.id === 'bosun') { A.give('cagekey'); A.give('gold', 30); }
+  if (a.id === 'carrow') { A.give('gaff'); A.give('gold', 100); shake = 8; if (G.q.light) A.journal('light', G.f.light ? 'Mother Carrow is dead.' : 'Mother Carrow is dead. The lamp still burns green; with her gone, nothing stops me from simply breaking the green glass - or setting the true signal.'); }
   if (a.kind === 'bandit' || a.kind === 'archer') A.give('gold', Math.floor(rand(5, 14)));
   if (a.kind === 'skeleton' && roll < 0.6) A.give('gold', Math.floor(rand(3, 9)));
   if (a.id === 'halvard') { G.f.halvard = 'slain'; A.give('charm'); if (G.q.brother) A.journal('brother', 'I cut Halvard down on the islet and took the tin charm from his throat. Jorun should have it.'); }
@@ -496,6 +587,7 @@ function kill(a) {
 }
 function hurtPlayer(a, dmg, ang) {
   if (P.dead || P.inv > 0 || (P.rollT > 0.08)) return;
+  if (a && a.def && a.def.beast && G.p.perks.packbane) dmg = Math.round(dmg * 0.75);
   if (P.blocking && Math.abs(angDiff(P.aim, ang + Math.PI)) < 1.6) {
     if (G.p.perks.riposte && P.blockT < 0.22 && a) {
       a.state = 'stagger'; a.t = a.def.boss ? 0.8 : 1.2; a.poise = 0; a.flash = 0.2; a.guard = 0; a.chain = 0;
@@ -503,7 +595,7 @@ function hurtPlayer(a, dmg, ang) {
       burst(P.x + Math.cos(P.aim) * 8, P.y - 8, 10, { sp: 100, life: 0.3, c: ['#ffffff', '#ffe07a'] });
       return;
     }
-    P.st -= 16 + dmg * 0.5; P.stDelay = 0.8; audio.sfx.block();
+    P.st -= (16 + dmg * 0.5) * (G.p.perks.steadfast ? 0.5 : 1); P.stDelay = 0.8; audio.sfx.block();
     burst(P.x + Math.cos(P.aim) * 8, P.y - 8, 6, { sp: 80, life: 0.25, c: ['#ffffff', '#ffe07a'] });
     P.kx = Math.cos(ang) * 60; P.ky = Math.sin(ang) * 60;
     if (P.st > 0) { dmg = Math.round(dmg * 0.2); if (dmg < 1) return; } else { P.st = 0; P.blocking = false; floater('GUARD BROKEN', P.x, P.y - 22, BLOOD); }
@@ -524,7 +616,7 @@ function respawn() {
   populate(true);
   for (const a of actors) if (!a.isNpc) { a.hp = a.maxhp; a.state = 'idle'; a.x = a.hx; a.y = a.hy; }
   G.seq = G.f.cryptOpen ? G.seq : [];
-  arrows = []; snapCam(); mode = 'play'; card = null;
+  arrows = []; zones = []; snapCam(); mode = 'play'; card = null;
 }
 function usePotion() {
   if (P.potionCd > 0 || G.p.hp >= maxHp()) return;
@@ -562,12 +654,14 @@ function updatePlayer(dt) {
     // rhythm: the next blow must be asked for as this one lands, not before. Mashing breaks the combo.
     const open = at.dur * 0.62;
     if (!at.glint && at.t >= open) { at.glint = true; audio.sfx.tick(); }
-    if (input.hit('act')) { if (at.t < open) at.early = true; else if (!at.early) P.queue = true; }
+    if (input.hit('act') && !at.early) {
+      if (at.t < open || P.queue) { at.early = true; P.queue = false; stFlash = 0.3; audio.sfx.deny(); floater('TOO HASTY', P.x, P.y - 22, '#c9a84a'); }
+      else P.queue = true;
+    }
     if (at.t >= at.dur) {
       P.atk = null;
       if (at.early) {
-        P.combo = 0; P.comboT = 0; P.lock = 0.6; P.queue = false; stFlash = 0.3; audio.sfx.deny();
-        floater('TOO HASTY', P.x, P.y - 22, '#c9a84a');
+        P.combo = 0; P.comboT = 0; P.lock = 0.6; P.queue = false;
       } else { P.comboT = 0.34; if (P.queue) startAttack(); }
     }
   }
@@ -579,7 +673,7 @@ function updatePlayer(dt) {
     if (P.blocking) P.blockT += dt;
     P.moving = !!(ix || iy);
     if (P.moving) {
-      const sp = 72 * (P.blocking ? 0.4 : 1) * (bog ? 0.6 : 1);
+      const sp = 72 * (P.blocking ? 0.4 : 1) * (bog && !G.p.perks.fenwalker ? 0.6 : 1) * (P.slow > 0 ? 0.45 : 1);
       tryMove(P, ix * sp * dt, iy * sp * dt);
       if (!P.blocking) P.aim = Math.atan2(iy, ix);
       P.walkT += dt;
@@ -596,119 +690,177 @@ function updatePlayer(dt) {
     } else if (input.hit('potion')) usePotion();
     else if (input.hit('use')) { const u = nearestUse(); if (u) u.use(); }
   }
-  P.stDelay -= dt;
+  P.stDelay -= dt * (G.p.perks.secondwind ? 1.8 : 1); P.slow = Math.max(0, (P.slow || 0) - dt);
   if (P.stDelay <= 0) P.st = Math.min(maxSt(), P.st + (P.blocking ? 8 : 34) * dt);
 }
 
+function wander(a, dt, d) {
+  a.walking = false;
+  if (a.hen) {
+    a.pause -= dt;
+    if (d < 20) { a.tx = a.x + (a.x - P.x) * 2; a.ty = a.y + (a.y - P.y) * 2; }
+    else if (a.pause <= 0 && a.tx === undefined) { a.tx = a.hx + rand(-26, 26); a.ty = a.hy + rand(-16, 16); }
+    if (a.tx !== undefined) {
+      const ang = Math.atan2(a.ty - a.y, a.tx - a.x), sp = d < 26 ? 62 : 20;
+      a.face = Math.cos(ang) < 0 ? -1 : 1; a.walking = true; a.walkT += dt;
+      if (tryMove(a, Math.cos(ang) * sp * dt, Math.sin(ang) * sp * dt) < sp * dt * 0.3 || Math.hypot(a.tx - a.x, a.ty - a.y) < 3) { a.tx = undefined; a.pause = rand(0.5, 3.5); }
+    }
+    return;
+  }
+  if (d < 30 || isNight()) { if (d < 60) a.ang = Math.atan2(P.y - a.y, P.x - a.x); return; }
+  a.pause -= dt; if (a.pause > 0) return;
+  const [tx, ty] = a.path[a.pi], ang = Math.atan2(ty - a.y, tx - a.x);
+  a.ang = ang; a.walking = true; a.walkT += dt;
+  const moved = tryMove(a, Math.cos(ang) * 17 * dt, Math.sin(ang) * 17 * dt);
+  if (Math.hypot(tx - a.x, ty - a.y) < 4 || moved < 0.01) { a.pi = (a.pi + 1) % a.path.length; a.pause = rand(1.5, 6); }
+}
 function updateActor(a, dt) {
   if (a.dead) { a.t -= dt; return; }
   a.flash = Math.max(0, a.flash - dt); a.poise = Math.max(0, a.poise - dt); a.alert = Math.max(0, a.alert - dt);
   if (Math.abs(a.kx) + Math.abs(a.ky) > 1) { tryMove(a, a.kx * dt, a.ky * dt); a.kx *= Math.pow(0.002, dt); a.ky *= Math.pow(0.002, dt); }
   const dx = P.x - a.x, dy = P.y - a.y, d = Math.hypot(dx, dy), def = a.def;
   if (a.isNpc || !hostile(a)) {
-    if (d < 60) a.ang = Math.atan2(dy, dx);
+    if (a.hen || a.path) wander(a, dt, d); else if (d < 60) a.ang = Math.atan2(dy, dx);
     if (!a.isNpc && a.state !== 'idle') a.state = 'idle';
     return;
   }
-  const enraged = a.kind === 'wight' && a.hp < a.maxhp * 0.5;
-  const spd = def.spd * (enraged ? 1.4 : 1), wind = def.wind * (enraged ? 0.75 : 1), toP = Math.atan2(dy, dx);
+  const enraged = (def.boss && !def.mini || a.kind === 'greymaw') && a.hp < a.maxhp * 0.5;
+  const spd = def.spd * (enraged ? 1.35 : 1), wind = def.wind * (enraged ? 0.78 : 1), toP = Math.atan2(dy, dx);
+  const mv = (mx, my) => { if (!def.fly) return tryMove(a, mx, my); a.x += mx; a.y += my; return Math.abs(mx) + Math.abs(my); };
   const walk = (ang, s) => {
     let mx = Math.cos(ang) * s * dt, my = Math.sin(ang) * s * dt;
     if (a.detourT > 0) { a.detourT -= dt; const pa = ang + a.detour * 1.4; mx = Math.cos(pa) * s * dt; my = Math.sin(pa) * s * dt; }
-    if (tryMove(a, mx, my) < s * dt * 0.4 && !(a.detourT > 0)) { a.detour = Math.random() < 0.5 ? -1 : 1; a.detourT = 0.5; a.orbit = -a.orbit; }
+    if (mv(mx, my) < s * dt * 0.4 && !(a.detourT > 0)) { a.detour = Math.random() < 0.5 ? -1 : 1; a.detourT = 0.5; a.orbit = -a.orbit; }
     a.walkT += dt; a.face = Math.cos(ang) < 0 ? -1 : 1;
   };
   // foes take turns: only a couple commit at once, the rest circle and look for your back
-  const busy = () => actors.filter((o) => o !== a && !o.dead && !o.def?.ranged && (o.state === 'windup' || o.state === 'strike')).length;
-  const begin = (kind, k = 1) => { a.state = 'windup'; a.atk = kind; a.t = wind * k; a.ang = toP; };
-  a.wait = Math.max(0, a.wait - dt); a.dodgeCd = Math.max(0, (a.dodgeCd || 0) - dt);
+  const busy = () => actors.filter((o) => o !== a && !o.dead && o.def && o.def.style !== 'ranged' && (o.state === 'windup' || o.state === 'strike')).length;
+  const begin = (kind) => {
+    a.state = 'windup'; a.atk = kind; a.t = wind * WK[kind]; a.ang = toP;
+    if (kind === 'slam' || kind === 'leap') { a.tx = P.x + (P.vx || 0) * 0.25; a.ty = P.y + (P.vy || 0) * 0.25; if (blocked(a.tx, a.ty)) { a.tx = P.x; a.ty = P.y; } }
+    if (kind === 'slam') zones.push({ x: a.tx, y: a.ty, r: 25, warn: a.t, max: a.t, dmg: Math.round(def.dmg * 1.3), src: a });
+    if (kind === 'summon') a.sumCd = 16;
+    if (kind === 'charge') audio.sfx.growl();
+  };
+  a.wait = Math.max(0, a.wait - dt); a.dodgeCd = Math.max(0, (a.dodgeCd || 0) - dt); a.sumCd = Math.max(0, (a.sumCd || 0) - dt);
   switch (a.state) {
     case 'idle':
       if (d < def.aggro * (a.kind === 'drowned' && G.p.perks.charm ? 0.5 : 1) && !P.dead) {
         a.state = 'chase'; a.alert = 0.7; a.wait = rand(0.2, 0.7);
-        audio.sfx[a.kind === 'wolf' ? 'growl' : a.kind === 'drowned' ? 'moan' : a.kind === 'skeleton' ? 'rattle' : 'select']();
+        audio.sfx[def.beast === 'wolf' || def.beast === 'alpha' || def.beast === 'boar' ? 'growl' : a.kind === 'drowned' || a.kind === 'ghoul' ? 'moan' : def.look === 'skeleton' || def.look === 'bonebow' || def.look === 'knight' ? 'rattle' : 'select']();
         // one howl wakes the pack
-        for (const o of actors) if (o !== a && o.kind === a.kind && !o.dead && o.state === 'idle' && hostile(o) && !dormant(o) && Math.hypot(o.x - a.x, o.y - a.y) < 96) { o.state = 'chase'; o.alert = 0.7; o.wait = rand(0.5, 1.4); }
+        for (const o of actors) if (o !== a && (o.kind === a.kind || def.mini) && !o.isNpc && !o.dead && o.state === 'idle' && hostile(o) && !dormant(o) && Math.hypot(o.x - a.x, o.y - a.y) < 96) { o.state = 'chase'; o.alert = 0.7; o.wait = rand(0.5, 1.4); }
       }
       break;
     case 'chase': {
-      a.ang = toP;
-      if (P.dead || d > def.aggro * 2.6 || (!def.boss && Math.hypot(a.x - a.hx, a.y - a.hy) > 320)) { a.state = 'home'; break; }
+      // most things face you at once; an armoured crab turns slowly, and that is your opening
+      if (def.turn) a.ang += clamp(angDiff(toP, a.ang), -def.turn * dt, def.turn * dt); else a.ang = toP;
+      if (P.dead || d > def.aggro * 2.6 || world.zoneOf(a.x, a.y).id !== world.zoneOf(P.x, P.y).id || ((!def.boss || def.mini) && Math.hypot(a.x - a.hx, a.y - a.hy) > 320)) { a.state = 'home'; break; }
       if (def.dodge && P.atk && P.atk.t < 0.1 && d < weapon().reach + 12 && a.dodgeCd <= 0 && Math.random() < def.dodge * 0.5) {
         a.state = 'dodge'; a.t = 0.2; a.dang = toP + Math.PI + a.orbit * 0.7; a.dodgeCd = 1.6; audio.sfx.roll(); break;
       }
-      if (def.ranged) {
+      if (a.wait <= 0 && (def.boss || def.style === 'ranged' || busy() < 2)) {
+        const ms = def.moves.filter((m) => d >= m[1] && d <= m[2] && !(m[0] === 'summon' && (a.sumCd > 0 || a.hp > a.maxhp * 0.75))
+          && !(def.turn && m[0] === 'swing' && Math.abs(angDiff(toP, a.ang)) > 0.9));
+        if (ms.length) { let r = Math.random() * ms.reduce((n, m) => n + m[3], 0), pick = ms[0]; for (const m of ms) { r -= m[3]; if (r <= 0) { pick = m; break; } } begin(pick[0]); break; }
+      }
+      if (def.style === 'ranged' || def.style === 'skirmish') {
         if (d < def.keep - 14) walk(toP + Math.PI + a.orbit * 0.5, spd * 1.15);
-        else if (d < def.range && a.wait <= 0) begin('shot');
-        else if (d < def.range) walk(toP + a.orbit * 1.57, spd * 0.6);
-        else walk(toP, spd);
-      } else if (def.pack) {
-        const ring = 44;
-        if (a.wait <= 0 && d < def.range && busy() < 2) begin('lunge');
-        else if (d > ring + 12) walk(toP, spd);
+        else if (d > def.keep + 22) walk(toP, spd);
+        else walk(toP + a.orbit * 1.57, spd * 0.6);
+      } else if (def.style === 'pack') {
+        const ring = def.ring || 44;
+        if (d > ring + 12) walk(toP, spd);
         else if (d < ring - 14) walk(toP + Math.PI + a.orbit * 0.6, spd * 0.8);
         else walk(toP + a.orbit * 1.5, spd * 0.8);
-      } else if (def.lurch && d > 34 && d < 74 && a.wait <= 0 && busy() < 2) begin('lurch', 1.25);
-      else if (def.boss && d > 60 && d < 110 && a.wait <= 0 && a.kind === 'varga') begin('lurch', 0.9);
-      else if (d < def.range * 0.9) {
-        if (a.wait <= 0 && (def.boss || busy() < 2)) begin(def.toll && Math.random() < (enraged ? 0.45 : 0.25) ? 'toll' : 'swing', 1);
-        else walk(toP + a.orbit * 1.57, spd * 0.55);
-      } else if (def.toll && d < def.toll && a.wait <= 0 && Math.random() < dt * 1.2) begin('toll', 1.5);
+      } else if (d < def.range * 0.85) walk(toP + a.orbit * 1.57, spd * 0.5);
       else if (d < 46 && busy() >= 2 && !def.boss) walk(toP + a.orbit * 1.4, spd * 0.7);
       else walk(toP, spd);
       break;
     }
     case 'dodge':
-      tryMove(a, Math.cos(a.dang) * 150 * dt, Math.sin(a.dang) * 150 * dt); a.ang = toP;
+      mv(Math.cos(a.dang) * 150 * dt, Math.sin(a.dang) * 150 * dt); a.ang = toP;
       a.t -= dt; if (a.t <= 0) { a.state = 'chase'; a.wait = Math.min(a.wait, 0.15); }
       break;
-    case 'windup':
+    case 'windup': {
       // tracks you for the first half, then commits: dodge late, not early
-      if (def.ranged || a.t > wind * 0.45) a.ang = toP;
+      const aimed = a.atk === 'shot' || a.atk === 'volley' || a.atk === 'spit' || a.atk === 'orb' || a.atk === 'hook';
+      if (aimed || a.t > wind * WK[a.atk] * 0.45) a.ang = toP;
       a.t -= dt;
-      if (a.t <= 0) {
-        a.state = 'strike'; a.hitDone = false;
-        if (a.atk === 'lunge' || a.atk === 'lurch') { a.t = a.atk === 'lurch' ? 0.36 : 0.27; a.lspd = a.atk === 'lurch' ? (def.lurch || 200) : def.lunge; audio.sfx.swing(); }
-        else if (def.ranged) {
-          a.t = 0.1; audio.sfx.arrow();
-          // leads a moving target
-          const tt = d / 185 * 0.75, aa = Math.atan2(P.y + (P.vy || 0) * tt - a.y, P.x + (P.vx || 0) * tt - a.x) + rand(-0.04, 0.04);
-          arrows.push({ x: a.x, y: a.y - 7, vx: Math.cos(aa) * 185, vy: Math.sin(aa) * 185, life: 1.4, dmg: def.dmg, ang: aa });
-        } else if (a.atk === 'toll') {
-          a.t = 0.3; audio.bell(0.7); shake = Math.max(shake, 5); a.ring = 0.35;
-          burst(a.x, a.y - 10, 30, { sp: 150, life: 0.35, c: ['#9ff4ff', '#d8faff'] });
-          if (d < def.toll && P.rollT <= 0) { P.blocking = false; hurtPlayer(a, Math.round(def.dmg * 1.15), toP); }
-        } else {
-          a.t = 0.16; audio.sfx[def.boss ? 'heavy' : 'swing']();
-          tryMove(a, Math.cos(a.ang) * 6, Math.sin(a.ang) * 6);
-          const d2 = Math.hypot(P.x - a.x, P.y - a.y);
-          if (d2 < def.range + 7 && Math.abs(angDiff(Math.atan2(P.y - a.y, P.x - a.x), a.ang)) < (def.arc || 1.15)) hurtPlayer(a, def.dmg, a.ang);
-        }
+      if (a.t > 0) break;
+      a.state = 'strike'; a.hitDone = false; a.t = 0.2;
+      const k = a.atk, hand = [a.x, a.y - 7];
+      if (RUSH[k]) { a.t = RUSH[k][0]; a.lspd = RUSH[k][1] || (k === 'lurch' ? def.lurch : def.lunge) || 220; audio.sfx.swing(); }
+      else if (k === 'shot' || k === 'volley') {
+        audio.sfx.arrow();
+        // leads a moving target
+        const tt = d / 185 * 0.75, aa = Math.atan2(P.y + (P.vy || 0) * tt - a.y, P.x + (P.vx || 0) * tt - a.x);
+        for (const off of k === 'volley' ? [-0.24, 0, 0.24] : [rand(-0.04, 0.04)]) arrows.push({ x: hand[0], y: hand[1], vx: Math.cos(aa + off) * 185, vy: Math.sin(aa + off) * 185, life: 1.4, dmg: def.dmg, ang: aa + off });
+      } else if (k === 'hook') {
+        audio.sfx.arrow();
+        arrows.push({ kind: 'hook', x: hand[0], y: hand[1], vx: Math.cos(toP) * 235, vy: Math.sin(toP) * 235, life: 0.6, dmg: Math.round(def.dmg * 0.5), ang: toP, src: a });
+      } else if (k === 'orb') {
+        audio.sfx.wail();
+        arrows.push({ kind: 'orb', x: hand[0], y: hand[1], vx: Math.cos(toP) * 60, vy: Math.sin(toP) * 60, life: 4.5, dmg: def.dmg, ang: toP, col: def.glow || '110,230,200' });
+      } else if (k === 'spit') {
+        audio.sfx.splash();
+        arrows.push({ kind: 'glob', x: a.x, y: a.y - 6, sx: a.x, sy: a.y - 6, tx: P.x + (P.vx || 0) * 0.3, ty: P.y + (P.vy || 0) * 0.3, t: 0, dur: 0.62, life: 1, dmg: def.dmg, pool: def.pool });
+      } else if (k === 'toll') {
+        a.t = 0.3; audio.bell(0.7); shake = Math.max(shake, 5); a.ring = 0.35;
+        burst(a.x, a.y - 10, 30, { sp: 150, life: 0.35, c: ['#9ff4ff', '#d8faff'] });
+        if (d < def.toll && P.rollT <= 0) { P.blocking = false; hurtPlayer(a, Math.round(def.dmg * 1.15), toP); }
+      } else if (k === 'slam') { a.t = 0.35; }
+      else if (k === 'leap') { a.t = 0.42; a.sx = a.x; a.sy = a.y; audio.sfx.roll(); }
+      else if (k === 'spin') {
+        a.t = 0.32; audio.sfx.heavy();
+        if (d < def.range + 10) hurtPlayer(a, Math.round(def.dmg * 1.1), toP);
+      } else if (k === 'summon') {
+        audio.sfx[def.summon === 'wolf' ? 'growl' : def.summon === 'skeleton' ? 'rattle' : 'wail'](); shake = Math.max(shake, 3);
+        for (let i = 0; i < 2; i++) { const o = spawn(def.summon, a.x + rand(-50, 50), a.y + rand(-40, 40), { temp: true }); o.state = 'chase'; o.alert = 0.7; o.wait = rand(0.4, 1); burst(o.x, o.y - 6, 10, { sp: 50, life: 0.5, c: def.blood }); }
+      } else if (k === 'blink') {
+        burst(a.x, a.y - 8, 12, { sp: 60, life: 0.4, c: ['#8ff0d8', '#ffffff'] });
+        for (let i = 0; i < 8; i++) { const an = rand(0, 6.28), nx = P.x + Math.cos(an) * rand(62, 84), ny = P.y + Math.sin(an) * rand(50, 70); if (!blocked(nx, ny)) { a.x = nx; a.y = ny; break; } }
+        burst(a.x, a.y - 8, 12, { sp: 60, life: 0.4, c: ['#8ff0d8', '#ffffff'] }); a.t = 0.1; a.wait = 0;
+      } else {
+        a.t = 0.16; audio.sfx[def.boss ? 'heavy' : 'swing']();
+        mv(Math.cos(a.ang) * 6, Math.sin(a.ang) * 6);
+        const d2 = Math.hypot(P.x - a.x, P.y - a.y);
+        if (d2 < def.range + 7 && Math.abs(angDiff(Math.atan2(P.y - a.y, P.x - a.x), a.ang)) < (def.arc || 1.15)) hurtPlayer(a, def.dmg, a.ang);
       }
       break;
-    case 'strike':
+    }
+    case 'strike': {
       a.t -= dt;
-      if (a.atk === 'lunge' || a.atk === 'lurch') {
-        tryMove(a, Math.cos(a.ang) * a.lspd * dt, Math.sin(a.ang) * a.lspd * dt);
-        a.face = Math.cos(a.ang) < 0 ? -1 : 1;
-        if (!a.hitDone && Math.hypot(P.x - a.x, P.y - a.y) < (a.atk === 'lurch' ? 12 : 10)) { a.hitDone = true; hurtPlayer(a, Math.round(def.dmg * (a.atk === 'lurch' ? 1.2 : 1)), a.ang); }
+      const rush = RUSH[a.atk];
+      if (rush) {
+        const moved = mv(Math.cos(a.ang) * a.lspd * dt, Math.sin(a.ang) * a.lspd * dt);
+        a.face = Math.cos(a.ang) < 0 ? -1 : 1; a.walkT += dt;
+        if (!a.hitDone && Math.hypot(P.x - a.x, P.y - a.y) < rush[3]) { a.hitDone = true; hurtPlayer(a, Math.round(def.dmg * rush[2]), a.ang); }
+        // a charge that meets a tree instead of you ends badly for the charger
+        if (a.atk === 'charge' && moved < a.lspd * dt * 0.35 && a.t < 0.7) { a.state = 'stagger'; a.t = 1.5; a.poise = 0; shake = Math.max(shake, 4); audio.sfx.wood(); floater('STUNNED', a.x, a.y - 22, '#9ff4ff'); burst(a.x, a.y - 6, 10, { sp: 70, life: 0.4, c: '#6a5444' }); break; }
+      } else if (a.atk === 'leap') {
+        const k = clamp(1 - a.t / 0.42, 0, 1); a.x = a.sx + (a.tx - a.sx) * k; a.y = a.sy + (a.ty - a.sy) * k; a.z = Math.sin(k * Math.PI) * 14; a.face = a.tx < a.sx ? -1 : 1;
+        if (a.t <= 0) { a.z = 0; burst(a.x, a.y, 8, { sp: 60, life: 0.3, c: '#6a6258' }); if (Math.hypot(P.x - a.x, P.y - a.y) < 15) hurtPlayer(a, def.dmg, Math.atan2(P.y - a.y, P.x - a.x)); }
       }
       if (a.t <= 0) {
         const more = def.combo && a.chain < def.combo - 1 && a.atk === 'swing' && d < def.range * 1.9 && Math.random() < (enraged ? 0.9 : 0.7);
-        if (more) { a.chain++; a.state = 'windup'; a.atk = 'swing'; a.t = wind * 0.55; a.ang = toP; tryMove(a, Math.cos(toP) * 5, Math.sin(toP) * 5); }
+        if (more) { a.chain++; a.state = 'windup'; a.atk = 'swing'; a.t = wind * 0.55; a.ang = toP; mv(Math.cos(toP) * 5, Math.sin(toP) * 5); }
         else {
           a.chain = 0; a.orbit = Math.random() < 0.5 ? -1 : 1; a.wait = rand(0.5, 1.5) * (enraged ? 0.5 : 1);
           if (def.guard && a.guard <= 0) a.guard = def.guard;
-          if (def.pack) { a.state = 'recover'; a.t = 0.3; a.flee = rand(0.5, 0.9); } else { a.state = 'recover'; a.t = def.rec * (enraged ? 0.7 : 1); }
+          if (a.atk === 'dash' || a.atk === 'blink') { a.state = 'chase'; a.wait = 0.2; }
+          else if (def.style === 'pack') { a.state = 'recover'; a.t = 0.3; a.flee = rand(0.5, 0.9); }
+          else { a.state = 'recover'; a.t = def.rec * (enraged ? 0.7 : 1) * (a.atk === 'charge' || a.atk === 'slam' ? 1.4 : 1); }
         }
       }
       break;
+    }
     case 'retreat':
       walk(toP + Math.PI + a.orbit * 0.6, spd * 1.15); a.ang = toP;
       a.t -= dt; if (a.t <= 0) a.state = 'chase';
       break;
     case 'recover': case 'stagger':
-      a.t -= dt;
+      a.t -= dt; a.z = 0;
       if (a.t <= 0) {
         if (a.state === 'stagger' && def.guard) a.guard = def.guard;
         if (a.state === 'recover' && a.flee) { a.state = 'retreat'; a.t = a.flee; a.flee = 0; } else a.state = 'chase';
@@ -722,6 +874,52 @@ function updateActor(a, dt) {
       break;
     }
   }
+}
+// things in flight, and things on the ground you should not stand in
+function updateHazards(dt) {
+  for (const ar of arrows) {
+    ar.life -= dt;
+    if (ar.kind === 'glob') {
+      ar.t += dt; const k = Math.min(1, ar.t / ar.dur);
+      ar.x = ar.sx + (ar.tx - ar.sx) * k; ar.y = ar.sy + (ar.ty - ar.sy) * k; ar.z = Math.sin(k * Math.PI) * 18;
+      if (k >= 1) { ar.life = 0; audio.sfx.splash(); zones.push({ x: ar.tx, y: ar.ty, r: 15, life: ar.pool === 'web' ? 6 : 5, max: 5, pool: ar.pool, tick: 0 }); if (Math.hypot(P.x - ar.tx, P.y - ar.ty) < 11) hurtPlayer(null, ar.dmg, Math.atan2(P.y - ar.sy, P.x - ar.sx)); }
+      continue;
+    }
+    if (ar.kind === 'orb') {
+      // drifts after you; it cannot turn sharply, so sidestep at the last moment
+      const want = Math.atan2(P.y - 7 - ar.y, P.x - ar.x); ar.ang += clamp(angDiff(want, ar.ang), -1.5 * dt, 1.5 * dt);
+      const sp = 62 + (4.5 - ar.life) * 9; ar.vx = Math.cos(ar.ang) * sp; ar.vy = Math.sin(ar.ang) * sp;
+      if (Math.random() < dt * 20) particles.push({ x: ar.x, y: ar.y, vx: rand(-6, 6), vy: rand(-6, 6), g: 0, life: 0.4, max: 0.4, c: `rgb(${ar.col})`, s: 1, fade: true });
+    }
+    ar.x += ar.vx * dt; ar.y += ar.vy * dt;
+    if (ar.kind !== 'orb' && world.solid(Math.floor(ar.x / TS), Math.floor((ar.y + 6) / TS)) && ![world.DEEP, world.SEA].includes(world.tileAt(Math.floor(ar.x / TS), Math.floor((ar.y + 6) / TS)))) ar.life = 0;
+    if (Math.hypot(ar.x - P.x, ar.y - (P.y - 7)) < (ar.kind === 'orb' ? 7 : 6)) {
+      const open = !(P.dead || P.inv > 0 || P.rollT > 0.08);
+      hurtPlayer(ar.src || null, ar.dmg, ar.ang); ar.life = 0;
+      // a wrecker's hook drags you to them
+      if (ar.kind === 'hook' && open && ar.src && !ar.src.dead) { const back = Math.atan2(ar.src.y - P.y, ar.src.x - P.x); P.kx = Math.cos(back) * 300; P.ky = Math.sin(back) * 300; ar.src.wait = 0; floater('HOOKED', P.x, P.y - 24, '#b8bec6'); }
+      if (ar.kind === 'orb') burst(ar.x, ar.y, 12, { sp: 70, life: 0.4, c: `rgb(${ar.col})` });
+    }
+  }
+  arrows = arrows.filter((ar) => ar.life > 0);
+  for (const z of zones) {
+    const inside = Math.hypot(P.x - z.x, P.y - z.y) < z.r;
+    if (z.warn > 0) {
+      z.warn -= dt;
+      if (z.warn <= 0) {
+        z.life = 0.3; audio.sfx.heavy(); audio.sfx.wood(); shake = Math.max(shake, 6);
+        burst(z.x, z.y - 2, 22, { sp: 120, life: 0.45, c: ['#8a7a6a', '#55463a', '#c8c0a8'], g: 160 });
+        if (inside && P.rollT <= 0) { P.blocking = false; hurtPlayer(z.src, z.dmg, Math.atan2(P.y - z.y, P.x - z.x)); }
+      }
+    } else {
+      z.life -= dt;
+      if (z.pool && inside && P.rollT <= 0) {
+        P.slow = 0.25; z.tick -= dt;
+        if (z.pool === 'poison' && z.tick <= 0) { z.tick = 0.6; const n = 4; G.p.hp = Math.max(1, G.p.hp - n); floater(String(n), P.x, P.y - 20, '#9fe060'); P.hurtT = 0.12; }
+      }
+    }
+  }
+  zones = zones.filter((z) => z.warn > 0 || z.life > 0);
 }
 
 // ---------------------------------------------------------------- interaction & events
@@ -743,7 +941,7 @@ function onHour(h) {
   if (G.f.wight) return;
   if (h >= 21 || h <= 4) {
     const d = Math.hypot(P.x - px(PL.chapel[0]), P.y - py(PL.chapel[1]));
-    const vol = world.zoneOf(P.x).id === 'crypt' ? 1 : clamp(1.15 - d / 900, 0.25, 1);
+    const vol = world.zoneOf(P.x, P.y).id === 'crypt' ? 1 : clamp(1.15 - d / 900, 0.25, 1);
     audio.bell(vol);
     if (h === 0) { setTimeout(() => audio.bell(vol), 2400); setTimeout(() => audio.bell(vol), 4800); }
   }
@@ -767,6 +965,11 @@ function worldEvents(dt) {
   }
   const near = (id, r) => { const a = actors.find((o) => o.id === id && !o.dead); return a && Math.hypot(a.x - P.x, a.y - P.y) < r ? a : null; };
   if (!G.f.met_sentry && !G.f.banditWar) { const a = near('sentry', 44); if (a) openDialog('sentry', a); }
+  if (!G.f.met_lookout && !G.f.wreckWar) { const a = near('lookout', 46); if (a) openDialog('lookout', a); }
+  // past the skull-pikes without the password, anyone who sees you raises the camp. They see less at night.
+  if (region === 'rock' && !G.f.wreckIn && !G.f.wreckWar && P.y < py(19) && actors.some((a) => a.team === 'wrecker' && !a.dead && Math.hypot(a.x - P.x, a.y - P.y) < (isNight() ? 34 : 92))) {
+    G.f.wreckWar = 1; toast('"STRANGER IN THE CAMP!"', BLOOD); audio.sfx.growl();
+  }
   if (!G.f.met_wight && !G.f.wightWar && !G.f.wight) { const a = near('wight', 60); if (a) { audio.sfx.wail(); openDialog('wight', a); } }
   if (G.f.wight === 'rest') { const a = actors.find((o) => o.kind === 'wight' && !o.dead); if (a) { a.dead = true; a.state = 'dead'; a.t = 2.5; G.dead.wight = 1; burst(a.x, a.y - 14, 40, { sp: 40, life: 2, c: ['#9ff4ff', '#d8faff'], up: -25 }); } }
 
@@ -775,14 +978,15 @@ function worldEvents(dt) {
 }
 
 // ---------------------------------------------------------------- menu
-const TABS = ['CHARACTER', 'PACK', 'JOURNAL'];
+const TABS = ['CHARACTER', 'PACK', 'JOURNAL', 'PERKS'];
+const PERK_IDS = Object.keys(PERKS);
 const STATS = [['str', 'STRENGTH', 'Harder blows.'], ['vit', 'VITALITY', 'More health.'], ['end', 'ENDURANCE', 'More stamina.']];
 const packList = () => Object.keys(G.inv).filter((k) => k !== 'gold' && G.inv[k] > 0);
 function updateMenu() {
   if (input.hit('menu') || input.hit('back')) { mode = 'play'; menu = null; audio.sfx.select(); return; }
-  if (input.hit('left')) { menu.tab = (menu.tab + 2) % 3; menu.sel = 0; audio.sfx.select(); }
-  if (input.hit('right')) { menu.tab = (menu.tab + 1) % 3; menu.sel = 0; audio.sfx.select(); }
-  const n = menu.tab === 0 ? 3 : menu.tab === 1 ? packList().length : G.qorder.length;
+  if (input.hit('left')) { menu.tab = (menu.tab + TABS.length - 1) % TABS.length; menu.sel = 0; audio.sfx.select(); }
+  if (input.hit('right')) { menu.tab = (menu.tab + 1) % TABS.length; menu.sel = 0; audio.sfx.select(); }
+  const n = menu.tab === 0 ? 3 : menu.tab === 1 ? packList().length : menu.tab === 2 ? G.qorder.length : PERK_IDS.length;
   if (n) {
     if (input.hit('up')) { menu.sel = (menu.sel + n - 1) % n; audio.sfx.select(); }
     if (input.hit('down')) { menu.sel = (menu.sel + 1) % n; audio.sfx.select(); }
@@ -799,7 +1003,7 @@ function updateMenu() {
 }
 
 // ---------------------------------------------------------------- update
-function snapCam() { const z = world.zoneOf(P.x); cam.x = clamp(P.x - W / 2, z.x, z.x + z.w - W); cam.y = clamp(P.y - 8 - H / 2, z.y, z.y + z.h - H); }
+function snapCam() { const z = world.zoneOf(P.x, P.y); cam.x = clamp(P.x - W / 2, z.x, z.x + z.w - W); cam.y = clamp(P.y - 8 - H / 2, z.y, z.y + z.h - H); }
 function startGame(fresh) {
   if (fresh) { G = newState(); localStorage.removeItem(SAVE_KEY); }
   const at = fresh ? G.rest : G.pos || G.rest;
@@ -847,12 +1051,7 @@ function update(dt) {
         if (d < 11) { const push = (11 - d) / 2; tryMove(a, -dx / d * push, -dy / d * push); tryMove(b, dx / d * push, dy / d * push); }
       }
       actors = actors.filter((a) => !(a.dead && a.t <= 0));
-      for (const ar of arrows) {
-        ar.x += ar.vx * dt; ar.y += ar.vy * dt; ar.life -= dt;
-        if (world.solid(Math.floor(ar.x / TS), Math.floor((ar.y + 6) / TS)) && world.tileAt(Math.floor(ar.x / TS), Math.floor((ar.y + 6) / TS)) !== world.DEEP) ar.life = 0;
-        if (Math.hypot(ar.x - P.x, ar.y - (P.y - 7)) < 6) { hurtPlayer(null, ar.dmg, ar.ang); ar.life = 0; }
-      }
-      arrows = arrows.filter((ar) => ar.life > 0);
+      updateHazards(dt);
       if (mode === 'play') worldEvents(dt);
     }
     if (mode === 'play' && input.hit('menu')) { mode = 'menu'; menu = { tab: 0, sel: 0 }; audio.sfx.open(); }
@@ -860,7 +1059,7 @@ function update(dt) {
   }
 
   if (mode !== 'title') {
-    const z = world.zoneOf(P.x);
+    const z = world.zoneOf(P.x, P.y);
     const tx = clamp(P.x - W / 2, z.x, z.x + z.w - W), ty = clamp(P.y - 8 - H / 2, z.y, z.y + z.h - H), k = Math.min(1, dt * 7);
     cam.x += (tx - cam.x) * k; cam.y += (ty - cam.y) * k;
   }
@@ -869,6 +1068,13 @@ function update(dt) {
   const reg = mode === 'title' ? 'fen' : region || 'shore';
   fogAmt += ((FOG[reg] || 0.2) + nightAmt() * 0.14 + (G.weather === 'rain' ? 0.1 : 0) - fogAmt) * Math.min(1, dt * 0.8);
   audio.setMood(nightAmt());
+  if (mode !== 'title') {
+    audio.setArea(reg);
+    audio.setDanger(mode === 'play' ? actors.filter((a) => !a.isNpc && !a.dead && a.state !== 'idle' && a.state !== 'home' && hostile(a)).length : 0);
+    let fire = 0;
+    for (const th of things) if (th.kind === 'fire') fire = Math.max(fire, 1 - Math.hypot(th.x - P.x, th.y - P.y) / 80);
+    audio.ambience(reg, nightAmt(), dt, fire);
+  }
 
   for (const w of wisps) { w.x += Math.cos(t * 0.3 + w.ph) * 9 * dt; w.y += Math.sin(t * 0.23 + w.ph * 2) * 7 * dt; }
   for (const th of things) if (th.kind === 'fire' && Math.random() < dt * 5 && Math.abs(th.x - cam.x - W / 2) < 200)
@@ -886,7 +1092,7 @@ function update(dt) {
 // ---------------------------------------------------------------- light & sky
 const SKY = [[0, [10, 14, 34, 0.8]], [4.5, [10, 14, 34, 0.8]], [6, [84, 60, 84, 0.42]], [8, [42, 52, 72, 0.2]], [16.5, [42, 52, 72, 0.2]], [19, [86, 46, 62, 0.42]], [21, [10, 14, 34, 0.8]], [24, [10, 14, 34, 0.8]]];
 function sky() {
-  if (mode !== 'title' && world.zoneOf(P.x).id === 'crypt') return [8, 10, 24, 0.86];
+  if (mode !== 'title' && world.zoneOf(P.x, P.y).id === 'crypt') return [8, 10, 24, 0.86];
   const h = mode === 'title' ? 19.4 : G.time / 60;
   let i = 0;
   while (i < SKY.length - 2 && h >= SKY[i + 1][0]) i++;
@@ -899,7 +1105,9 @@ const nightAmt = () => clamp((sky()[3] - 0.2) / 0.55, 0, 1);
 
 function collectLights() {
   const L = [], fl = Math.sin(t * 11) * 2 + Math.sin(t * 23) * 1.2;
-  for (const l of world.lights) { if (l.night && nightAmt() < 0.3) continue; L.push({ x: l.x, y: l.y, r: l.r + (l.night ? 0 : fl), s: 0.9, col: l.cold ? '90,200,230' : '255,160,70' }); }
+  for (const l of world.lights) { if (l.night && nightAmt() < 0.3) continue; L.push({ x: l.x, y: l.y, r: l.r + (l.night ? 0 : fl), s: 0.9, col: l.beacon ? (G.f.light === 'true' || G.f.light === 'smashed' ? '255,236,190' : '70,255,150') : l.cold ? '90,200,230' : '255,160,70' }); }
+  for (const ar of arrows) if (ar.kind === 'orb') L.push({ x: ar.x, y: ar.y, r: 16, s: 0.8, col: ar.col });
+  for (const a of actors) if (a.def && a.def.glow && !a.dead && !dormant(a)) L.push({ x: a.x, y: a.y - 8, r: 20, s: 0.7, col: a.def.glow });
   for (const th of things) {
     if (th.kind === 'fire') L.push({ x: th.x, y: th.y - 6, r: 58 + fl * 1.5, s: 1, col: '255,150,60' });
     else if (th.kind === 'brazier' && th.lit()) L.push({ x: th.x, y: th.y - 10, r: 40 + fl, s: 0.95, col: '255,150,60' });
@@ -907,7 +1115,7 @@ function collectLights() {
   }
   for (const w of wisps) L.push({ x: w.x, y: w.y, r: 13, s: 0.55 * (0.6 + 0.4 * Math.sin(t * 1.3 + w.ph)), col: '110,230,200' });
   for (const a of actors) if (a.kind === 'wight' && !a.dead) L.push({ x: a.x, y: a.y - 14, r: 34, s: 0.7, col: '90,200,230' });
-  if (mode !== 'title') L.push({ x: P.x, y: P.y - 7, r: 30, s: 0.5 });
+  if (mode !== 'title') L.push({ x: P.x, y: P.y - 7, r: G.p.perks.lightkeeper ? 50 : 30, s: G.p.perks.lightkeeper ? 0.7 : 0.5 });
   return L;
 }
 function drawLighting(cx, cy) {
@@ -1005,51 +1213,91 @@ function drawPlayer(cx, cy) {
 
 function drawActor(a, cx, cy) {
   if (dormant(a)) return;
-  const x = Math.round(a.x - cx), y = Math.round(a.y - cy), def = a.def;
+  const x = Math.round(a.x - cx), y = Math.round(a.y - cy), def = a.def, sc = (def && def.scale) || 1;
   let img, ox, oy;
-  const moving = a.state === 'chase' || a.state === 'home' || a.state === 'retreat' || a.state === 'dodge';
-  if (a.kind === 'wolf') {
-    const set = a.face < 0 ? art.wolf.l : art.wolf.r;
-    img = a.state === 'strike' ? set[2] : moving ? set[Math.floor(a.walkT * 10) % 2] : set[0];
-    ox = -11; oy = -12 + (a.state === 'windup' ? 1 : 0);
+  const moving = a.isNpc ? a.walking : a.state === 'chase' || a.state === 'home' || a.state === 'retreat' || a.state === 'dodge';
+  if (a.hen) { img = art.hen[a.face < 0 ? 'l' : 'r'][a.walking ? Math.floor(a.walkT * 9) % 2 : 0]; ctx.drawImage(img, x - 4, y - 6); return; }
+  const lift = def && def.fly ? 9 + Math.round(Math.sin(t * 5 + a.x) * 2) : Math.round(a.z || 0);
+  if (def && def.beast) {
+    const set = art.beast[def.beast][a.face < 0 ? 'l' : 'r'];
+    img = a.state === 'strike' ? set[2] : moving || def.fly ? set[Math.floor((def.fly ? t : a.walkT) * 10) % 2] : set[0];
+    ox = -Math.round(img.width / 2); oy = -img.height + 2 + (a.state === 'windup' ? 1 : 0) - lift;
   } else if (a.kind === 'wight') { img = art.wight; ox = -12; oy = -32 + Math.round(Math.sin(t * 2) * 1.5); }
   else {
     const fr = a.frames[dirOf(a.ang)];
     const s = Math.floor(a.walkT * 8) % 4;
     img = fr[moving ? (fr.length === 3 ? [1, 0, 2, 0][s] : [1, 0, 1, 0][s]) : 0];
-    ox = -6; oy = -15;
+    ox = -6; oy = -15 - lift;
   }
-  if (a.dead) ctx.globalAlpha = clamp(a.t / 0.7, 0, 1);
-  shadow(x, y, a.kind === 'wight' ? 16 : a.kind === 'wolf' ? 14 : 10);
-  const hand = a.kind === 'wight' ? y - 15 : y - 7;
+  const put = (im) => { if (sc === 1) ctx.drawImage(im, x + ox, y + oy); else ctx.drawImage(im, x + Math.round(ox * sc), y + Math.round(oy * sc) + Math.round(lift * (sc - 1)), Math.round(im.width * sc), Math.round(im.height * sc)); };
+  const fadeA = a.dead ? clamp(a.t / 0.7, 0, 1) : 1;
+  ctx.globalAlpha = fadeA;
+  shadow(x, y, a.kind === 'wight' ? 16 : def && def.beast ? Math.min(16, img.width - 6) : Math.round(10 * sc));
+  const hand = a.kind === 'wight' ? y - 15 : y - Math.round(7 * sc) - lift, top = y + Math.round(oy * sc);
   const wpn = () => {
     if (!def || !def.blade || a.dead) return;
-    const col = a.kind === 'wight' ? '#9fe8ff' : '#b8bec6';
-    if (a.state === 'windup') blade(x, hand, a.ang - 2.2 + Math.sin(t * 40) * 0.05, def.blade, col);
-    else if (a.state === 'strike' && a.atk !== 'swing') blade(x, hand, a.ang + (a.atk === 'toll' ? -1.57 : 0), def.blade, col);
-    else if (a.state === 'strike') { const k = 1 - a.t / 0.16, cur = a.ang - 1.9 + 3 * k; slash(x, hand, a.ang - 1.9, cur, def.blade + 1, 0.8, a.kind === 'wight' ? '160,240,255' : '255,200,200'); blade(x, hand, cur, def.blade, col); }
-    else if (a.state === 'recover') blade(x, hand, a.ang + 1.1, def.blade, col);
-    else if (hostile(a) && a.guard > 0 && a.state === 'chase') blade(x + Math.round(Math.cos(a.ang) * 4), hand + Math.round(Math.sin(a.ang) * 4), a.ang + 1.4, def.blade * 0.85, col);
-    else if (hostile(a)) blade(x + 3, hand + 1, 0.95, def.blade * 0.8, col);
+    const col = a.kind === 'wight' ? '#9fe8ff' : '#b8bec6', len = Math.round(def.blade * (sc > 1 ? 1.15 : 1)), kind = def.look === 'brute' ? 'axe' : null;
+    if (a.state === 'windup' && a.atk === 'spin') blade(x, hand, a.ang + Math.PI + Math.sin(t * 40) * 0.08, len, col, kind);
+    else if (a.state === 'windup' && a.atk === 'slam') blade(x, hand - 3, -1.57 + Math.sin(t * 40) * 0.06, len, col, kind);
+    else if (a.state === 'windup') blade(x, hand, a.ang - 2.2 + Math.sin(t * 40) * 0.05, len, col, kind);
+    else if (a.state === 'strike' && a.atk === 'spin') { const cur = a.ang + Math.PI + (1 - a.t / 0.32) * 6.283; slash(x, hand, cur - 2.2, cur, len + 2, 0.85, '255,200,200'); blade(x, hand, cur, len, col, kind); }
+    else if (a.state === 'strike' && a.atk !== 'swing') blade(x, hand, a.ang + (a.atk === 'toll' ? -1.57 : a.atk === 'slam' ? 0.6 : 0), len, col, kind);
+    else if (a.state === 'strike') { const k = 1 - a.t / 0.16, cur = a.ang - 1.9 + 3 * k; slash(x, hand, a.ang - 1.9, cur, len + 1, 0.8, a.kind === 'wight' ? '160,240,255' : '255,200,200'); blade(x, hand, cur, len, col, kind); }
+    else if (a.state === 'recover') blade(x, hand, a.ang + 1.1, len, col, kind);
+    else if (hostile(a) && a.guard > 0 && a.state === 'chase') blade(x + Math.round(Math.cos(a.ang) * 4), hand + Math.round(Math.sin(a.ang) * 4), a.ang + 1.4, len * 0.85, col, kind);
+    else if (hostile(a)) blade(x + 3, hand + 1, 0.95, len * 0.8, col, kind);
   };
   if (def && def.toll && a.atk === 'toll' && (a.state === 'windup' || a.ring > 0)) {
     const k = a.state === 'windup' ? 1 : 1.25, n = 40; if (a.ring > 0 && a.state !== 'windup') a.ring -= 1 / 60;
     for (let i = 0; i < n; i++) { const an = i / n * 6.283 + t * 2; ctx.fillStyle = `rgba(159,244,255,${a.state === 'windup' ? 0.35 + 0.3 * Math.sin(t * 24) : a.ring * 2})`; ctx.fillRect(Math.round(x + Math.cos(an) * def.toll * k), Math.round(y - 4 + Math.sin(an) * def.toll * k * 0.8), 1, 1); }
   }
-  const up = def && dirOf(a.ang) === 'up';
+  // a rush is announced by a line on the ground: that is where it will go
+  if (a.state === 'windup' && RUSH[a.atk] && a.atk !== 'lunge') {
+    const L = RUSH[a.atk][0] * (RUSH[a.atk][1] || (a.atk === 'lurch' ? def.lurch : def.lunge) || 220), n = Math.floor(L / 5);
+    for (let i = 1; i < n; i++) { ctx.fillStyle = `rgba(255,90,70,${0.5 * (1 - i / n)})`; ctx.fillRect(Math.round(x + Math.cos(a.ang) * i * 5), Math.round(y - 2 + Math.sin(a.ang) * i * 5), 2, 1); }
+  }
+  const up = def && !def.beast && dirOf(a.ang) === 'up';
   if (up) wpn();
-  ctx.drawImage(img, x + ox, y + oy);
-  if (a.flash > 0) { ctx.globalAlpha = 0.85; ctx.drawImage(art.tinted(img), x + ox, y + oy); ctx.globalAlpha = a.dead ? clamp(a.t / 0.7, 0, 1) : 1; }
-  else if (a.state === 'windup' && Math.floor(t * 14) % 2) { ctx.globalAlpha = 0.5; ctx.drawImage(art.tinted(img, '#ff4a3a'), x + ox, y + oy); ctx.globalAlpha = 1; }
-  else if (a.state === 'stagger' && a.t > 0.5) { ctx.globalAlpha = 0.4; ctx.drawImage(art.tinted(img, '#9ff4ff'), x + ox, y + oy); ctx.globalAlpha = 1; }
+  put(img);
+  if (a.flash > 0) { ctx.globalAlpha = 0.85; put(art.tinted(img)); ctx.globalAlpha = fadeA; }
+  else if (a.state === 'windup' && Math.floor(t * 14) % 2) { ctx.globalAlpha = 0.5; put(art.tinted(img, a.atk === 'summon' || a.atk === 'blink' || a.atk === 'orb' ? '#8ff0d8' : '#ff4a3a')); ctx.globalAlpha = 1; }
+  else if (a.state === 'stagger' && a.t > 0.5) { ctx.globalAlpha = 0.4; put(art.tinted(img, '#9ff4ff')); ctx.globalAlpha = 1; }
   if (!up) wpn();
   if (a.kind === 'wight' && !a.dead) { ctx.fillStyle = '#d8faff'; ctx.fillRect(x - 2, y - 25 + Math.round(Math.sin(t * 2) * 1.5), 1, 1); ctx.fillRect(x + 1, y - 25 + Math.round(Math.sin(t * 2) * 1.5), 1, 1); }
   ctx.globalAlpha = 1;
   if (a.dead || a.isNpc) return;
-  if (a.alert > 0) drawText(ctx, '!', x, y + oy - 8 - Math.round((0.7 - a.alert) * 6), '#ff5a4a', { align: 'center', outline: art.INK });
+  if (a.alert > 0) drawText(ctx, '!', x, top - 8 - Math.round((0.7 - a.alert) * 6), '#ff5a4a', { align: 'center', outline: art.INK });
   if (a.hp < a.maxhp && !def.boss) {
-    ctx.fillStyle = art.INK; ctx.fillRect(x - 8, y + oy - 4, 16, 3);
-    ctx.fillStyle = BLOOD; ctx.fillRect(x - 7, y + oy - 3, Math.max(0, Math.round(14 * a.hp / a.maxhp)), 1);
+    ctx.fillStyle = art.INK; ctx.fillRect(x - 8, top - 4, 16, 3);
+    ctx.fillStyle = BLOOD; ctx.fillRect(x - 7, top - 3, Math.max(0, Math.round(14 * a.hp / a.maxhp)), 1);
+  }
+}
+function drawHazards(cx, cy, ground) {
+  if (ground) {
+    for (const z of zones) {
+      const x = Math.round(z.x - cx), y = Math.round(z.y - cy);
+      if (z.warn > 0) {
+        // where the blow will land, filling as it comes
+        const k = 1 - z.warn / z.max;
+        ctx.fillStyle = `rgba(255,70,50,${0.1 + k * 0.22})`; ctx.beginPath(); ctx.ellipse(x, y, z.r * k, z.r * 0.8 * k, 0, 0, 6.283); ctx.fill();
+        for (let i = 0; i < 36; i++) { const an = i / 36 * 6.283 + t; ctx.fillStyle = `rgba(255,110,80,${0.5 + 0.4 * Math.sin(t * 22)})`; ctx.fillRect(Math.round(x + Math.cos(an) * z.r), Math.round(y + Math.sin(an) * z.r * 0.8), 1, 1); }
+      } else if (z.pool) {
+        const al = clamp(z.life / 1.2, 0, 1) * 0.5, web = z.pool === 'web';
+        ctx.fillStyle = web ? `rgba(220,220,230,${al * 0.5})` : `rgba(110,160,60,${al})`;
+        ctx.beginPath(); ctx.ellipse(x, y, z.r, z.r * 0.75, 0, 0, 6.283); ctx.fill();
+        for (let i = 0; i < 9; i++) { const an = i * 0.7 + (web ? 0 : t * 0.4), rr = z.r * (0.3 + (i % 3) * 0.3); ctx.fillStyle = web ? `rgba(240,240,250,${al})` : `rgba(170,220,90,${al})`; ctx.fillRect(Math.round(x + Math.cos(an) * rr), Math.round(y + Math.sin(an) * rr * 0.75), web ? 3 : 1, 1); }
+      }
+    }
+    return;
+  }
+  for (const ar of arrows) {
+    const x = Math.round(ar.x - cx), y = Math.round(ar.y - cy);
+    if (ar.kind === 'orb') { ctx.fillStyle = `rgba(${ar.col},0.35)`; ctx.fillRect(x - 3, y - 2, 7, 5); ctx.fillRect(x - 2, y - 3, 5, 7); ctx.fillStyle = `rgb(${ar.col})`; ctx.fillRect(x - 2, y - 1, 5, 3); ctx.fillRect(x - 1, y - 2, 3, 5); ctx.fillStyle = '#ffffff'; ctx.fillRect(x - 1, y - 1, 2, 2); }
+    else if (ar.kind === 'glob') { ctx.fillStyle = 'rgba(8,8,14,0.3)'; ctx.fillRect(x - 2, y + 6, 4, 2); ctx.fillStyle = ar.pool === 'web' ? '#e0e0ea' : '#8fc850'; ctx.fillRect(x - 2, y - Math.round(ar.z) - 1, 4, 3); ctx.fillRect(x - 1, y - Math.round(ar.z) - 2, 2, 5); }
+    else if (ar.kind === 'hook') {
+      if (ar.src) { const sx = ar.src.x - cx, sy = ar.src.y - 7 - cy, n = Math.floor(Math.hypot(x - sx, y - sy) / 3); ctx.fillStyle = '#8a7a5a'; for (let i = 0; i < n; i++) ctx.fillRect(Math.round(sx + (x - sx) * i / n), Math.round(sy + (y - sy) * i / n), 1, 1); }
+      ctx.fillStyle = '#d8dce2'; ctx.fillRect(x - 1, y - 1, 3, 3); ctx.fillRect(x + Math.round(Math.cos(ar.ang + 1.9) * 3), y + Math.round(Math.sin(ar.ang + 1.9) * 3), 2, 2);
+    } else for (let i = 0; i < 6; i++) { ctx.fillStyle = i ? '#8a7a5a' : '#e8e8f0'; ctx.fillRect(Math.round(x - Math.cos(ar.ang) * i), Math.round(y - Math.sin(ar.ang) * i), 1, 1); }
   }
 }
 
@@ -1058,6 +1306,7 @@ function drawWorld() {
   const cx = Math.round(cam.x) + sx, cy = Math.round(cam.y) + sy;
   ctx.fillStyle = '#07060a'; ctx.fillRect(0, 0, W, H);
   ctx.drawImage(ground, cx, cy, W, H, 0, 0, W, H);
+  drawHazards(cx, cy, true);
   const list = [];
   const vis = (x, y, w, h) => x - w / 2 - cx < W && x + w / 2 - cx > 0 && y - cy > 0 && y - h - cy < H;
   const behind = mode === 'title' ? [] : [P, ...actors.filter((a) => !a.isNpc && !a.dead && a.state !== 'idle')];
@@ -1089,7 +1338,7 @@ function drawWorld() {
   list.sort((a, b) => a.y - b.y);
   for (const o of list) o.d();
 
-  for (const ar of arrows) { const x = Math.round(ar.x - cx), y = Math.round(ar.y - cy); for (let i = 0; i < 6; i++) { ctx.fillStyle = i ? '#8a7a5a' : '#e8e8f0'; ctx.fillRect(Math.round(x - Math.cos(ar.ang) * i), Math.round(y - Math.sin(ar.ang) * i), 1, 1); } }
+  drawHazards(cx, cy, false);
   for (const p of particles) {
     if (p.fade) ctx.globalAlpha = clamp(p.life / p.max, 0, 1);
     ctx.fillStyle = p.c; ctx.fillRect(Math.round(p.x - cx), Math.round(p.y - cy), p.s, p.s);
@@ -1104,7 +1353,7 @@ function drawWorld() {
     }
     ctx.globalAlpha = 1;
   }
-  if (G.weather === 'rain' && mode !== 'title' && world.zoneOf(P.x).id === 'main') {
+  if (G.weather === 'rain' && mode !== 'title' && world.zoneOf(P.x, P.y).id === 'main') {
     ctx.fillStyle = 'rgba(170,190,215,0.5)';
     for (const d of drops) { const x = Math.round(d.x), y = Math.round(d.y); ctx.fillRect(x, y, 1, 2); ctx.fillRect(x - 1, y + 2, 1, 2); }
   }
@@ -1156,7 +1405,7 @@ function drawHUD(cx, cy) {
   bossRef = actors.find((a) => a.def && a.def.boss && hostile(a) && Math.hypot(a.x - P.x, a.y - P.y) < 190) || null;
   if (bossRef) {
     drawText(ctx, bossRef.def.name, W / 2, H - 22, BONE, { align: 'center', outline: art.INK });
-    bar(W / 2 - 70, H - 14, 140, bossRef.hp / bossRef.maxhp, 0, bossRef.kind === 'wight' ? '#5fc8e0' : BLOOD, '');
+    bar(W / 2 - 70, H - 14, 140, bossRef.hp / bossRef.maxhp, 0, bossRef.kind === 'wight' ? '#5fc8e0' : bossRef.def.mini ? '#b8742e' : BLOOD, '');
   }
   if (areaShow > 0 && region) {
     ctx.globalAlpha = clamp(Math.min(areaShow, 4 - areaShow) * 1.5, 0, 1);
@@ -1223,10 +1472,10 @@ function drawMenu() {
     const rx = x + 150;
     [['HEALTH', `${Math.ceil(G.p.hp)} / ${maxHp()}`], ['STAMINA', maxSt()], ['DAMAGE', damage().toFixed(1)], ['ARMOUR', armor()], ['WEAPON', weapon().name], ['WEARING', ITEMS[G.p.armor].name]]
       .forEach(([a, b], i) => { drawText(ctx, a, rx, cy0 + i * 9, DIM); drawText(ctx, b, rx + 38, cy0 + i * 9, BONE); });
-    const perks = Object.keys(G.p.perks);
-    drawText(ctx, 'LEARNED', x + 10, cy0 + 62, DIM);
-    if (!perks.length) drawText(ctx, 'NOTHING YET. TRAINERS TEACH FOR LEARNING POINTS.', x + 10, cy0 + 72, '#5a5262');
-    perks.forEach((p, i) => { drawText(ctx, PERKS[p].name, x + 10, cy0 + 72 + i * 9, GOLD); drawText(ctx, PERKS[p].desc, x + 80, cy0 + 72 + i * 9, DIM); });
+    const known = PERK_IDS.filter((p) => G.p.perks[p]).length;
+    drawText(ctx, `PERKS LEARNED: ${known} / ${PERK_IDS.length}`, x + 10, cy0 + 64, known ? GOLD : DIM);
+    drawText(ctx, 'SEE THE PERKS PAGE. TRAINERS TEACH FOR LEARNING POINTS;', x + 10, cy0 + 76, '#5a5262');
+    drawText(ctx, 'SOME THINGS ARE ONLY EARNED.', x + 10, cy0 + 85, '#5a5262');
   } else if (menu.tab === 1) {
     const list = packList(), top = clamp(menu.sel - 5, 0, Math.max(0, list.length - 11));
     list.slice(top, top + 11).forEach((id, j) => {
@@ -1246,6 +1495,22 @@ function drawMenu() {
       if (act) drawText(ctx, act, rx, y + h - 12, DIM);
     }
     drawText(ctx, `GOLD: ${G.inv.gold}`, x + 10, y + h - 12, GOLD);
+  } else if (menu.tab === 3) {
+    const known = PERK_IDS.filter((p) => G.p.perks[p]).length;
+    PERK_IDS.forEach((p, i) => {
+      const sel = i === menu.sel, has = !!G.p.perks[p]; row(i, sel);
+      // a filled diamond for what you know, an empty one for what you do not
+      const dx = x + 12, dy = cy0 + i * 10 + 2; ctx.fillStyle = has ? GOLD : '#4a4252';
+      ctx.fillRect(dx, dy - 2, 1, 5); ctx.fillRect(dx - 1, dy - 1, 3, 3); ctx.fillRect(dx - 2, dy, 5, 1);
+      if (!has) { ctx.fillStyle = sel ? '#2a2230' : '#15111a'; ctx.fillRect(dx, dy - 1, 1, 3); ctx.fillRect(dx - 1, dy, 3, 1); }
+      drawText(ctx, PERKS[p].name, x + 20, cy0 + i * 10, has ? (sel ? '#ffffff' : GOLD) : sel ? BONE : '#6a6272');
+    });
+    const p = PERK_IDS[menu.sel], rx = x + 146, has = !!G.p.perks[p];
+    drawText(ctx, PERKS[p].name, rx, cy0, has ? GOLD : BONE);
+    drawText(ctx, has ? 'LEARNED' : 'NOT YET LEARNED', rx, cy0 + 10, has ? '#9fc8a0' : '#6a6272');
+    wrap(has ? PERKS[p].desc : 'You do not know what this does. Someone on the Grey Coast can teach it, or it must be earned.', 128).forEach((ln, i) => drawText(ctx, ln, rx, cy0 + 24 + i * 8, has ? BONE : '#5a5262'));
+    drawText(ctx, `KNOWN: ${known} / ${PERK_IDS.length}`, rx, y + h - 12, GOLD);
+    drawText(ctx, `LEARNING POINTS: ${G.p.lp}`, x + 10, y + h - 12, G.p.lp ? GOLD : DIM);
   } else {
     if (!G.qorder.length) drawText(ctx, 'NOTHING WRITTEN YET.', x + 10, cy0, DIM);
     G.qorder.forEach((q, i) => { const sel = i === menu.sel, done = G.q[q].state === 'done'; row(i, sel); drawText(ctx, QUESTS[q], x + 10, cy0 + i * 10, sel ? '#ffffff' : done ? '#5a5262' : BONE); if (done) drawText(ctx, 'DONE', x + 133, cy0 + i * 10, '#5a8a5a', { align: 'right' }); });
@@ -1328,5 +1593,5 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 
-window.__game = { get G() { return G; }, P, A, get actors() { return actors; }, get mode() { return mode; }, startGame, save, world,
+window.__game = { get dlg() { return dlg; }, get card() { return card; }, get G() { return G; }, P, A, get actors() { return actors; }, get mode() { return mode; }, startGame, save, world,
   tp(tx, ty) { P.x = px(tx); P.y = py(ty); snapCam(); } };
