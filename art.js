@@ -44,7 +44,8 @@ export function flipX(src) {
 
 export const INK = '#17121a';
 
-function outlined(c, color = INK) {
+function outlined(c) { return c; }
+function outlinedOld(c, color = INK) {
   const x = c.getContext('2d'), w = c.width, h = c.height;
   const d = x.getImageData(0, 0, w, h).data;
   const a = (i, j) => i >= 0 && j >= 0 && i < w && j < h && d[(j * w + i) * 4 + 3] > 0;
@@ -70,75 +71,101 @@ export function tinted(src, color = '#ffffff') {
 const pen = (x, dy = 0) => (a, b, w, h, col) => { x.fillStyle = col; x.fillRect(a, b + dy, w, h); };
 
 // ---------------------------------------------------------------- people
-const CAPS = {
-  hair: ['....OOOO....', '...OnnnnO...', '...OnnnnO...'],
-  hood: ['....OOOO....', '...OnnnnO...', '..OnnnnnnO..'],
-  helm: ['....OOOO....', '...OmmmmO...', '...OMMMMO...'],
-};
-const FACE = {
-  down: ['...OnssnO...', '...OksskO...', '....OssO....'],
-  up: ['...OnnnnO...', '...OnnnnO...', '....OnnO....'],
-  side: ['...OnnssO...', '...OnnskO...', '....OssO....'],
-};
-const BODY = {
-  down: ['..OTttttTO..', '.OtOtTTtOtO.', '.OtOttttOtO.', '.OsObbBbOsO.', '...OttttO...'],
-  up: ['..OTttttTO..', '.OtOttttOtO.', '.OtOttttOtO.', '.OsObbbbOsO.', '...OttttO...'],
-  side: ['....OtTtO...', '....OtttO...', '....OtttO...', '....ObsbO...', '....OtttO...'],
-};
-const LEGS_FB = [
-  ['...OllllO...', '...OllllO...', '...OlOOlO...', '...OdOOdO...', '...OO..OO...'],
-  ['...OllllO...', '...OllllO...', '...OlOOdO...', '...OdO.OO...', '...OO.......'],
-  ['...OllllO...', '...OllllO...', '...OdOOlO...', '...OO.OdO...', '.......OO...'],
-];
-const LEGS_SIDE = [
-  ['....OlllO...', '....OlllO...', '....OllO....', '....OddO....', '....OOOO....'],
-  ['....OlllO...', '...OllllO...', '..OllOOllO..', '..OdO..OdO..', '..OO....OO..'],
-];
-const ROBE_FB = [
-  ['...OllllO...', '..OllllllO..', '..OllllllO..', '..OlllllTO..', '..OOOOOOOO..'],
-  ['...OllllO...', '..OllllllO..', '..OllllllO..', '.OTlllllllO.', '.OOOOOOOOOO.'],
-  ['...OllllO...', '..OllllllO..', '..OllllllO..', '..OTlllllO..', '..OOOOOOOO..'],
-];
-const ROBE_SIDE = [
-  ['....OlllO...', '...OllllO...', '...OllllO...', '...OllllO...', '...OOOOOO...'],
-  ['....OlllO...', '...OllllO...', '...OllllO...', '..OllllllO..', '..OOOOOOOO..'],
-];
-
+// Painted, not outlined: fourteen by twenty-one, a small head on a long body, light from the upper left.
+const shadeHex = (hex, f) => '#' + [1, 3, 5].map((i) => Math.min(255, Math.round(parseInt(hex.slice(i, i + 2), 16) * f)).toString(16).padStart(2, '0')).join('');
+function figure(L, dir, f) {
+  const c = canvas(14, 21), x = c.getContext('2d'), p = pen(x), cl = (a, b) => x.clearRect(a, b, 1, 1), sh = shadeHex;
+  const bare = L.head === 'bald' || L.head === 'skull', hc = bare ? L.skin : L.hair || '#3a3030', skin = L.skin, t = L.tunic, tr = L.trim || t;
+  const metal = L.metal || '#8a8f98', legC = L.legs || t, boot = L.boots || '#2e2420', belt = L.belt || '#2a2018', eye = L.eye || sh(skin, 0.38);
+  const beard = L.beard, hood = L.head === 'hood', helm = L.head === 'helm', skull = L.head === 'skull';
+  if (dir !== 'side') {
+    // legs or skirts
+    if (L.robe) {
+      p(4, 12, 7, 9, t); p(3, 17, 9, 4, t); p(9, 12, 2, 9, sh(t, 0.72)); p(11, 17, 1, 4, sh(t, 0.6)); p(3, 17, 1, 4, sh(t, 1.1));
+      p(6, 14, 1, 6, sh(t, 0.85)); p(3, 20, 9, 1, sh(tr, 0.7));
+      if (f) p(f === 1 ? 5 : 8, 20, 2, 1, boot);
+    } else {
+      p(5, 13, 5, 1, legC);
+      for (const [lx, short] of [[5, f === 2], [8, f === 1]]) {
+        const end = short ? 18 : 20;
+        p(lx, 13, 2, end - 15, legC); p(lx + 1, 13, 1, end - 15, sh(legC, 0.72));
+        p(lx, end - 2, 2, 3, boot); p(lx, end - 2, 1, 1, sh(boot, 1.35)); p(lx + 1, end, 1, 1, sh(boot, 0.7));
+      }
+    }
+    // body
+    p(4, 5, 7, 8, t); p(3, 5, 9, 2, t); p(3, 5, 9, 1, sh(t, 1.15)); p(9, 6, 2, 7, sh(t, 0.74)); p(4, 7, 1, 5, sh(t, 1.08));
+    if (dir === 'down') { p(6, 5, 3, 1, tr); p(7, 6, 1, 1, sh(tr, 0.8)); if (helm) { p(6, 6, 3, 5, tr); p(8, 6, 1, 5, sh(tr, 0.75)); } else p(6, 8, 1, 3, sh(t, 0.86)); }
+    else p(7, 6, 1, 5, sh(t, 0.8));
+    p(4, 11, 7, 1, belt); if (dir === 'down') p(7, 11, 1, 1, L.buckle || '#9a8a5a');
+    if (!L.robe) { p(4, 12, 7, 1, sh(t, 0.86)); p(9, 12, 2, 1, sh(t, 0.62)); }
+    // arms swing against the legs
+    const la = f === 1 ? 1 : f === 2 ? -1 : 0;
+    p(2, 6 + la, 2, 5, sh(t, 0.94)); p(2, 6 + la, 1, 5, sh(t, 1.1)); p(2, 11 + la, 2, 2, skin);
+    p(11, 6 - la, 2, 5, sh(t, 0.64)); p(11, 11 - la, 2, 2, sh(skin, 0.8));
+    // head
+    if (hood) {
+      p(4, 0, 7, 6, hc); cl(4, 0); cl(10, 0); p(8, 1, 3, 5, sh(hc, 0.75)); p(3, 5, 9, 2, hc); p(9, 5, 3, 2, sh(hc, 0.7)); p(5, 0, 3, 1, sh(hc, 1.2));
+      if (dir === 'down') { p(6, 2, 3, 3, skin); p(6, 2, 3, 1, sh(skin, 0.45)); p(8, 3, 1, 2, sh(skin, 0.8)); if (beard) p(6, 4, 3, 1, beard); }
+    } else if (dir === 'down') {
+      p(5, 0, 5, 5, skin); cl(5, 4); cl(9, 4); p(9, 2, 1, 2, sh(skin, 0.8));
+      if (helm) { p(5, 0, 5, 2, metal); p(4, 2, 7, 1, sh(metal, 0.66)); p(6, 0, 2, 1, sh(metal, 1.35)); p(9, 0, 1, 2, sh(metal, 0.7)); p(7, 3, 1, 1, metal); p(6, 3, 1, 1, eye); p(8, 3, 1, 1, eye); }
+      else {
+        if (!bare) { p(5, 0, 5, 2, hc); p(5, 2, 1, 1, hc); p(9, 2, 1, 1, sh(hc, 0.8)); p(6, 0, 2, 1, sh(hc, 1.25)); p(9, 0, 1, 2, sh(hc, 0.75)); }
+        if (skull) { p(6, 2, 1, 2, '#0c0a10'); p(8, 2, 1, 2, '#0c0a10'); p(6, 4, 3, 1, sh(skin, 0.6)); p(7, 4, 1, 1, '#0c0a10'); }
+        else { p(6, 2, 1, 1, eye); p(8, 2, 1, 1, eye); p(7, 4, 1, 1, sh(skin, 0.62)); }
+      }
+      if (beard) { p(6, 3 + (helm ? 1 : 0), 3, 2 - (helm ? 1 : 0), beard); p(5, 3, 1, 1, beard); p(9, 3, 1, 1, sh(beard, 0.8)); }
+    } else {
+      const top = helm ? metal : hc;
+      p(5, 0, 5, 5, top); cl(5, 4); cl(9, 4); p(8, 0, 2, 4, sh(top, 0.76)); p(6, 0, 2, 1, sh(top, 1.2));
+      if (helm) { p(4, 2, 7, 1, sh(metal, 0.66)); p(6, 4, 3, 1, sh(skin, 0.75)); } else if (bare) p(6, 4, 3, 1, sh(skin, 0.8));
+    }
+    return c;
+  }
+  // facing right
+  const st = f === 1;
+  if (L.robe) { p(4, 12, 5, 9, t); p(3, 17, 7, 4, t); p(4, 12, 1, 9, sh(t, 0.7)); p(3, 17, 1, 4, sh(t, 0.62)); p(3, 20, 7, 1, sh(tr, 0.7)); if (st) p(8, 20, 3, 1, boot); }
+  else if (st) {
+    p(5, 13, 4, 1, legC);
+    p(4, 13, 2, 3, sh(legC, 0.68)); p(3, 16, 2, 2, sh(legC, 0.68)); p(2, 18, 2, 2, sh(boot, 0.8));
+    p(7, 13, 2, 3, legC); p(8, 16, 2, 2, legC); p(8, 18, 3, 3, boot); p(8, 18, 2, 1, sh(boot, 1.3));
+  } else { p(5, 13, 3, 5, legC); p(5, 13, 1, 5, sh(legC, 0.7)); p(5, 18, 4, 3, boot); p(5, 18, 3, 1, sh(boot, 1.3)); p(5, 20, 4, 1, sh(boot, 0.7)); }
+  p(4, 5, 5, 8, t); p(4, 6, 1, 7, sh(t, 0.68)); p(4, 5, 5, 1, sh(t, 1.15)); p(8, 5, 1, 1, tr);
+  p(4, 11, 5, 1, belt); if (!L.robe) p(4, 12, 5, 1, sh(t, 0.84));
+  const ax = st ? 7 : 6;
+  p(ax, 6, 2, 5, sh(t, 0.86)); p(ax, 6, 1, 5, sh(t, 0.7)); p(ax, 11, 2, 2, skin);
+  if (hood) { p(4, 0, 6, 6, hc); cl(4, 0); cl(9, 0); p(4, 1, 2, 5, sh(hc, 0.72)); p(3, 5, 7, 2, hc); p(3, 5, 2, 2, sh(hc, 0.7)); p(8, 2, 2, 3, skin); p(8, 2, 2, 1, sh(skin, 0.5)); p(10, 3, 1, 1, skin); if (beard) p(8, 4, 2, 1, beard); }
+  else {
+    p(5, 0, 5, 5, skin); cl(5, 4); p(10, 3, 1, 1, skin);
+    if (helm) { p(5, 0, 5, 2, metal); p(4, 2, 7, 1, sh(metal, 0.66)); p(5, 3, 2, 2, sh(metal, 0.8)); p(7, 0, 2, 1, sh(metal, 1.35)); p(8, 3, 1, 1, eye); }
+    else {
+      if (!bare) { p(5, 0, 5, 2, hc); p(5, 2, 2, 2, sh(hc, 0.78)); p(7, 0, 2, 1, sh(hc, 1.25)); } else p(5, 1, 2, 3, sh(skin, 0.8));
+      p(8, 2, 1, skull ? 2 : 1, skull ? '#0c0a10' : eye); if (skull) p(8, 4, 2, 1, sh(skin, 0.6));
+    }
+    if (beard) p(7, 3 + (helm ? 1 : 0), 3, 2 - (helm ? 1 : 0), beard);
+  }
+  return c;
+}
 export function human(L) {
-  const bare = L.head === 'bald' || L.head === 'skull';
-  const pal = {
-    O: INK, n: L.head === 'helm' ? (L.metal || '#8a8f98') : bare ? L.skin : L.hair, s: L.skin, k: L.eye || INK,
-    t: L.tunic, T: L.trim || L.tunic, l: L.robe ? L.tunic : L.legs, d: L.boots || '#2e2420',
-    m: L.metal || '#8a8f98', M: '#5d626c', b: L.belt || '#2a2018', B: L.buckle || '#8a7a4a',
-  };
-  const cap = CAPS[L.head === 'hood' ? 'hood' : L.head === 'helm' ? 'helm' : 'hair'];
-  const fd = [...FACE.down], fs = [...FACE.side];
-  if (L.head === 'skull') { fd[2] = '....OkkO....'; fs[2] = '....OskO....'; }
-  if (L.head === 'helm') { fd[0] = '...OmssmO...'; fs[0] = '...OmmssO...'; }
-  const mk = (f, b, legs) => legs.map((l) => sprite([...cap, ...f, ...b, ...l], pal));
-  const right = mk(fs, BODY.side, L.robe ? ROBE_SIDE : LEGS_SIDE);
-  return {
-    down: mk(fd, BODY.down, L.robe ? ROBE_FB : LEGS_FB),
-    up: mk(FACE.up, BODY.up, L.robe ? ROBE_FB : LEGS_FB),
-    right, left: right.map(flipX),
-  };
+  const right = [0, 1].map((f) => figure(L, 'side', f));
+  return { down: [0, 1, 2].map((f) => figure(L, 'down', f)), up: [0, 1, 2].map((f) => figure(L, 'up', f)), right, left: right.map(flipX) };
 }
 
 export const LOOKS = {
   rags: { head: 'hair', hair: '#4a3a2c', skin: '#d0a07a', tunic: '#6b5d4a', trim: '#574a3a', legs: '#453c36', boots: '#3a2c24' },
   leather: { head: 'hair', hair: '#4a3a2c', skin: '#d0a07a', tunic: '#7a5230', trim: '#5a3a22', legs: '#3d3530', boots: '#2e2420' },
   chain: { head: 'hair', hair: '#4a3a2c', skin: '#d0a07a', tunic: '#8a8f98', trim: '#6a2a2a', legs: '#3d3d46', boots: '#2e2420' },
-  garrick: { head: 'hood', hair: '#3f5238', skin: '#c89a78', tunic: '#4f5f3e', trim: '#3a4630', legs: '#4a3f33', boots: '#2e2420' },
-  brann: { head: 'helm', skin: '#c89a78', tunic: '#6a2a2a', trim: '#8a8f98', legs: '#3d3d46', boots: '#2a2226' },
-  osric: { head: 'hair', hair: '#b8b4ac', skin: '#d8b090', tunic: '#4a3458', trim: '#b8962e', robe: true },
+  garrick: { beard: '#5a4a3a', head: 'hood', hair: '#3f5238', skin: '#c89a78', tunic: '#4f5f3e', trim: '#3a4630', legs: '#4a3f33', boots: '#2e2420' },
+  brann: { beard: '#3a2c24', head: 'helm', skin: '#c89a78', tunic: '#6a2a2a', trim: '#8a8f98', legs: '#3d3d46', boots: '#2a2226' },
+  osric: { beard: '#b8b4ac', head: 'hair', hair: '#b8b4ac', skin: '#d8b090', tunic: '#4a3458', trim: '#b8962e', robe: true },
   hedda: { head: 'hair', hair: '#9a4a2a', skin: '#d0a07a', tunic: '#5a4a3e', trim: '#3a2c24', legs: '#3d3530', boots: '#2e2420' },
-  tobin: { head: 'hair', hair: '#6a5a44', skin: '#d8a888', tunic: '#5d5a52', trim: '#4a4640', legs: '#3d3a36', boots: '#2e2420' },
+  tobin: { beard: '#6a5a44', head: 'hair', hair: '#6a5a44', skin: '#d8a888', tunic: '#5d5a52', trim: '#4a4640', legs: '#3d3a36', boots: '#2e2420' },
   mirna: { head: 'hood', hair: '#3a2a44', skin: '#c8a890', tunic: '#3a2a44', trim: '#5a8a5a', robe: true },
   varga: { head: 'hood', hair: '#1e1a22', skin: '#b88a6a', tunic: '#5a1e22', trim: '#1e1a22', legs: '#2a2630', boots: '#1e1a1e' },
-  bandit: { head: 'hood', hair: '#4a3a2e', skin: '#b88a6a', tunic: '#4a4238', trim: '#33302a', legs: '#33302c', boots: '#221c1c' },
+  bandit: { beard: '#2a2220', head: 'hood', hair: '#4a3a2e', skin: '#b88a6a', tunic: '#4a4238', trim: '#33302a', legs: '#33302c', boots: '#221c1c' },
   archer: { head: 'hood', hair: '#3a4634', skin: '#b88a6a', tunic: '#3f4a38', trim: '#2c3428', legs: '#33302c', boots: '#221c1c' },
   woman: { head: 'hair', hair: '#7a6a3a', skin: '#d8a888', tunic: '#5a4a5a', trim: '#8a7a6a', robe: true },
-  man: { head: 'hair', hair: '#3a3030', skin: '#c89a78', tunic: '#5a5040', trim: '#4a4034', legs: '#3d3530', boots: '#2e2420' },
+  man: { beard: '#3a3030', head: 'hair', hair: '#3a3030', skin: '#c89a78', tunic: '#5a5040', trim: '#4a4034', legs: '#3d3530', boots: '#2e2420' },
   drowned: { head: 'bald', skin: '#6f8f7a', eye: '#0c1410', tunic: '#34463c', trim: '#26342c', legs: '#2c3a34', boots: '#55705f' },
   skeleton: { head: 'skull', skin: '#d4cdb8', eye: '#0c0a10', tunic: '#b8b09a', trim: '#2a2630', legs: '#b8b09a', boots: '#d4cdb8' },
 };
@@ -182,7 +209,7 @@ function blob(x, circ, pal, seed, w, h) {
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
     if (!ins(i, j)) continue;
     let col;
-    if (!ins(i - 1, j) || !ins(i + 1, j) || !ins(i, j - 1) || !ins(i, j + 1)) col = pal.o;
+    if (!ins(i - 1, j) || !ins(i + 1, j) || !ins(i, j - 1) || !ins(i, j + 1)) col = pal.d;
     else {
       const L = ((i - w * 0.28) * 0.8 + (j - h * 0.16)) / (h * 0.72) + (hash(i, j, seed) - 0.5) * 0.28;
       col = L < 0.22 ? pal.h : L < 0.5 ? pal.l : L < 0.8 ? pal.m : pal.d;
@@ -401,9 +428,9 @@ Object.assign(LOOKS, {
   ysra: { head: 'hood', hair: '#6a3a4a', skin: '#b88a6a', tunic: '#6a3a4a', trim: '#b8962e', robe: true },
   ansa: { head: 'hood', hair: '#b8b4ac', skin: '#d8b8a0', tunic: '#8a8880', trim: '#4a4640', robe: true },
   bera: { head: 'hair', hair: '#a8a49c', skin: '#c8a088', tunic: '#4a4a3a', trim: '#33332a', robe: true },
-  wat: { head: 'helm', skin: '#c89a78', tunic: '#6a2a2a', trim: '#8a8f98', legs: '#3d3d46', boots: '#2a2226' },
+  wat: { beard: '#6a5038', head: 'helm', skin: '#c89a78', tunic: '#6a2a2a', trim: '#8a8f98', legs: '#3d3d46', boots: '#2a2226' },
   edda: { head: 'hair', hair: '#8a5a3a', skin: '#c8a088', tunic: '#3a4a5a', trim: '#8a8f98', legs: '#33383e', boots: '#2a2226' },
-  corm: { head: 'hood', hair: '#33383e', skin: '#a88a78', tunic: '#33383e', trim: '#22262a', robe: true },
+  corm: { beard: '#8a8a8a', head: 'hood', hair: '#33383e', skin: '#a88a78', tunic: '#33383e', trim: '#22262a', robe: true },
   sentryw: { head: 'hair', hair: '#2a1e1a', skin: '#b88a6a', tunic: '#4a4238', trim: '#6a1e22', legs: '#33302c', boots: '#221c1c' },
 });
 

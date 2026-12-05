@@ -8,7 +8,7 @@ import * as art from './art.js';
 import * as world from './world.js';
 import { ITEMS, PERKS, QUESTS, NPCS, STATUE_TEXT, BRAZIER_ORDER, TRADES, RECIPES, RANKS, RANK_AT, BUFFS } from './story.js';
 
-const W = 320, H = 180, TS = 16;
+const W = 480, H = 270, TS = 16;
 const IS_TOUCH = matchMedia('(pointer: coarse)').matches;
 if (IS_TOUCH) document.body.classList.add('touch');
 const PL = world.PL;
@@ -22,7 +22,7 @@ const ctx = buffer.getContext('2d');
 ctx.imageSmoothingEnabled = false;
 function resize() {
   const fit = Math.min(innerWidth / W, innerHeight / H);
-  const s = fit >= 2 ? Math.floor(fit) : fit, k = Math.max(1, Math.ceil(s));
+  const s = fit >= 2 ? Math.floor(fit * 2) / 2 : fit, k = Math.max(1, Math.ceil(s));
   screen.width = W * k; screen.height = H * k;
   screen.style.width = Math.floor(W * s) + 'px'; screen.style.height = Math.floor(H * s) + 'px';
   sctx.imageSmoothingEnabled = false;
@@ -137,7 +137,7 @@ const wisps = Array.from({ length: 14 }, (_, i) => ({ x: rand(36, 92) * TS, y: r
 const drops = Array.from({ length: 90 }, () => ({ x: rand(0, W + 40), y: rand(0, H), v: rand(170, 230) }));
 
 function toast(text, col = BONE) { toasts.push({ text, col, t: 0 }); if (toasts.length > 4) toasts.shift(); }
-function floater(text, x, y, col = '#ffffff') { floaters.push({ text, x, y, t: 0, col }); }
+function floater(text, x, y, col = '#ffffff') { floaters.push({ text, x, y: y - 5, t: 0, col }); }
 function burst(x, y, n, o) {
   for (let i = 0; i < n; i++) {
     const life = rand(o.life * 0.5, o.life), a = o.ang !== undefined ? o.ang + rand(-0.8, 0.8) : rand(0, 6.28), sp = rand(o.sp * 0.3, o.sp);
@@ -752,7 +752,7 @@ function stride(a, x, y, dt) {
   const dd = Math.hypot(x - a.x, y - a.y);
   if (dd < 3) return true;
   // nobody is watching: no need to walk the whole way
-  if (Math.abs(a.x - P.x) > 190 || Math.abs(a.y - P.y) > 125) { if (Math.abs(x - P.x) > 190 || Math.abs(y - P.y) > 125) { a.x = x; a.y = y; return true; } }
+  if (Math.abs(a.x - P.x) > W / 2 + 30 || Math.abs(a.y - P.y) > H / 2 + 30) { if (Math.abs(x - P.x) > W / 2 + 30 || Math.abs(y - P.y) > H / 2 + 30) { a.x = x; a.y = y; return true; } }
   let ang = Math.atan2(y - a.y, x - a.x);
   if (a.detourT > 0) { a.detourT -= dt; ang += a.detour * 1.3; }
   a.ang = ang; a.walking = true; a.walkT += dt;
@@ -1035,7 +1035,7 @@ function nearestUse() {
     if (!a.npc || a.dead || hostile(a) || (a.id === 'varga' && G.f.duel === 'on')) continue;
     if (a.kind === 'wight' && G.f.wight) continue;
     const d = Math.hypot(a.x - P.x, a.y - P.y);
-    if (d < 26 && d < bd) { bd = d; best = { label: a.sleeping ? 'WAKE' : 'TALK', x: a.x, y: a.y - 20, use: () => { if (a.sleeping) { a.sleeping = false; toast(`${NPCS[a.npc].name.toUpperCase()} WAKES, NOT GLADLY`, DIM); } a.wake = 40; openDialog(a.npc, a); } }; }
+    if (d < 26 && d < bd) { bd = d; best = { label: a.sleeping ? 'WAKE' : 'TALK', x: a.x, y: a.y - 25, use: () => { if (a.sleeping) { a.sleeping = false; toast(`${NPCS[a.npc].name.toUpperCase()} WAKES, NOT GLADLY`, DIM); } a.wake = 40; openDialog(a.npc, a); } }; }
   }
   for (const th of things) {
     const d = Math.hypot(th.x - P.x, th.y - 6 - (P.y - 4));
@@ -1131,7 +1131,7 @@ function updateCraft() {
   while (G.p.craft[t] < 3 && G.p.cpts[t] >= RANK_AT[G.p.craft[t] + 1]) { G.p.craft[t]++; toast(`${TRADES[t].name}: YOU ARE NOW A ${RANKS[G.p.craft[t]]}`, GOLD); audio.sfx.level(); }
 }
 function drawCraft() {
-  const x = 16, y = 12, w = W - 32, h = H - 24, t = craft.t, T = TRADES[t], rank = G.p.craft[t], list = recipesOf(t);
+  const w = 288, h = 156, x = (W - w) >> 1, y = (H - h) >> 1, t = craft.t, T = TRADES[t], rank = G.p.craft[t], list = recipesOf(t);
   ctx.fillStyle = 'rgba(5,4,10,0.6)'; ctx.fillRect(0, 0, W, H);
   panel(x, y, w, h);
   drawText(ctx, T.name, x + 10, y + 7, GOLD);
@@ -1213,7 +1213,7 @@ function update(dt) {
     if (hitstop > 0) hitstop -= dt;
     else {
       updatePlayer(dt);
-      for (const a of actors) if (a.isNpc || a.dead || Math.abs(a.x - P.x) < 280 && Math.abs(a.y - P.y) < 200 || a.state !== 'idle') updateActor(a, dt);
+      for (const a of actors) if (a.isNpc || a.dead || Math.abs(a.x - P.x) < W * 0.75 && Math.abs(a.y - P.y) < H * 0.9 || a.state !== 'idle') updateActor(a, dt);
       const live = actors.filter((a) => !a.dead && !a.isNpc && a.state !== 'idle');
       for (let i = 0; i < live.length; i++) for (let j = i + 1; j < live.length; j++) {
         const a = live[i], b = live[j], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1;
@@ -1357,24 +1357,24 @@ function drawPlayer(cx, cy) {
   const img = fr[f];
   if (P.rollT > 0) {
     const k = 1 - P.rollT / ROLL_T;
-    ctx.save(); ctx.translate(x, y - 7); ctx.rotate(k * Math.PI * 2 * (P.rollDx < 0 ? -1 : 1)); ctx.drawImage(img, -6, -8); ctx.restore();
+    ctx.save(); ctx.translate(x, y - 10); ctx.rotate(k * Math.PI * 2 * (P.rollDx < 0 ? -1 : 1)); ctx.drawImage(img, -7, -10); ctx.restore();
     return;
   }
   const len = weapon().reach - 7, wk = ['spear', 'axe', 'bow', 'xbow'].includes(weapon().cls) ? weapon().cls : null;
   const weaponDraw = () => {
-    if (P.atk && P.atk.c.ranged) { blade(x, y - 7, P.atk.ang, len, bladeCol(), wk, P.atk.t < P.atk.dur * P.atk.c.hitAt ? 1 : 0); return; }
+    if (P.atk && P.atk.c.ranged) { blade(x, y - 9, P.atk.ang, len, bladeCol(), wk, P.atk.t < P.atk.dur * P.atk.c.hitAt ? 1 : 0); return; }
     if (P.atk) {
       const at = P.atk, c = at.c, k = clamp(at.t / (at.dur * (c.hitAt + 0.3)), 0, 1), e = 1 - Math.pow(1 - k, 3);
-      let cur = at.ang, L = len + (at.heavy ? 3 : 0), bx = x, by = y - 7;
+      let cur = at.ang, L = len + (at.heavy ? 3 : 0), bx = x, by = y - 9;
       if (c.thrust) {
         // draw back, then drive the point straight out
         const out = k < 0.35 ? -5 * (k / 0.35) : -5 + 13 * ((k - 0.35) / 0.65), back = 9;
-        bx = Math.round(x + Math.cos(cur) * (out - back)); by = Math.round(y - 7 + Math.sin(cur) * (out - back));
+        bx = Math.round(x + Math.cos(cur) * (out - back)); by = Math.round(y - 9 + Math.sin(cur) * (out - back));
         if (k > 0.35 && at.t < at.dur * 0.75) for (let i = 0; i < 9; i++) { ctx.fillStyle = `rgba(255,255,255,${0.5 - i * 0.05})`; ctx.fillRect(Math.round(bx + Math.cos(cur) * (L - i * 2)), Math.round(by + Math.sin(cur) * (L - i * 2)) + (i % 2 ? 1 : -1), 1, 1); }
       } else {
         const sw = c.sweep * (at.heavy ? 1.25 : 1), a0 = at.ang - at.side * sw;
         cur = a0 + at.side * sw * 2 * e;
-        slash(x, y - 7, cur - at.side * Math.min(c.crush ? 2.6 : 1.6, sw * 2 * e), cur, L + 1, (1 - at.t / at.dur) * 0.9, at.heavy || c.crush ? '255,216,112' : weapon().cold ? '160,240,255' : '255,255,255');
+        slash(x, y - 9, cur - at.side * Math.min(c.crush ? 2.6 : 1.6, sw * 2 * e), cur, L + 1, (1 - at.t / at.dur) * 0.9, at.heavy || c.crush ? '255,216,112' : weapon().cold ? '160,240,255' : '255,255,255');
       }
       blade(bx, by, cur, L, bladeCol(), wk);
       const gl = at.t - at.dur * 0.62;
@@ -1382,13 +1382,13 @@ function drawPlayer(cx, cy) {
         const gx = Math.round(bx + Math.cos(cur) * L), gy = Math.round(by + Math.sin(cur) * L);
         ctx.fillStyle = '#ffffff'; ctx.fillRect(gx - 2, gy, 5, 1); ctx.fillRect(gx, gy - 2, 1, 5);
       }
-    } else if (P.blocking) blade(x + Math.round(Math.cos(P.aim) * 3), y - 7 + Math.round(Math.sin(P.aim) * 3), P.aim + 1.35, Math.min(len, 16) * 0.8, bladeCol(), wk);
+    } else if (P.blocking) blade(x + Math.round(Math.cos(P.aim) * 3), y - 9 + Math.round(Math.sin(P.aim) * 3), P.aim + 1.35, Math.min(len, 16) * 0.8, bladeCol(), wk);
     else if (wk === 'spear') blade(x + (dir === 'left' ? -4 : 4), y + 1, -1.45 + (dir === 'left' ? -0.2 : 0.2), len * 0.7, bladeCol(), wk);
     else blade(x + (dir === 'left' ? -3 : 3), y - 6, dir === 'left' ? 2.2 : 0.95, Math.min(len, 16) * 0.75, bladeCol(), wk);
   };
   if (dir === 'up') weaponDraw();
-  ctx.drawImage(img, x - 6, y - 15 + (P.moving && f === 0 ? -1 : 0));
-  if (P.hurtT > 0 || (P.inv > 0 && Math.floor(t * 20) % 2)) { ctx.globalAlpha = 0.6; ctx.drawImage(art.tinted(img, P.hurtT > 0 ? '#ff5a5a' : '#ffffff'), x - 6, y - 15); ctx.globalAlpha = 1; }
+  ctx.drawImage(img, x - 7, y - 20 + (P.moving && f === 0 ? -1 : 0));
+  if (P.hurtT > 0 || (P.inv > 0 && Math.floor(t * 20) % 2)) { ctx.globalAlpha = 0.6; ctx.drawImage(art.tinted(img, P.hurtT > 0 ? '#ff5a5a' : '#ffffff'), x - 7, y - 20); ctx.globalAlpha = 1; }
   if (dir !== 'up') weaponDraw();
 }
 
@@ -1401,7 +1401,7 @@ function drawActor(a, cx, cy) {
   if (a.sleeping && a.bed) {
     // only a head on the pillow
     const bx = Math.round(px(a.bed[0]) - cx), by = Math.round(py(a.bed[1]) - cy), fr = a.frames.down[0];
-    ctx.drawImage(fr, 0, 0, fr.width, 6, bx - 6, by - 8, fr.width, 6);
+    ctx.drawImage(fr, 0, 0, fr.width, 6, bx - 7, by - 9, fr.width, 6);
     drawText(ctx, 'Z', bx + 6 + Math.round(Math.sin(t * 2) * 2), by - 18 - Math.round((t * 4) % 6), '#8a8298', { outline: art.INK });
     return;
   }
@@ -1415,13 +1415,13 @@ function drawActor(a, cx, cy) {
     const fr = a.frames[dirOf(a.ang)];
     const s = Math.floor(a.walkT * 8) % 4;
     img = fr[moving ? (fr.length === 3 ? [1, 0, 2, 0][s] : [1, 0, 1, 0][s]) : 0];
-    ox = -6; oy = -15 - lift;
+    ox = -7; oy = -20 - lift;
   }
   const put = (im) => { if (sc === 1) ctx.drawImage(im, x + ox, y + oy); else ctx.drawImage(im, x + Math.round(ox * sc), y + Math.round(oy * sc) + Math.round(lift * (sc - 1)), Math.round(im.width * sc), Math.round(im.height * sc)); };
   const fadeA = a.dead ? clamp(a.t / 0.7, 0, 1) : 1;
   ctx.globalAlpha = fadeA;
   shadow(x, y, a.kind === 'wight' ? 16 : def && def.beast ? Math.min(16, img.width - 6) : Math.round(10 * sc));
-  const hand = a.kind === 'wight' ? y - 15 : y - Math.round(7 * sc) - lift, top = y + Math.round(oy * sc);
+  const hand = a.kind === 'wight' ? y - 15 : y - Math.round(9 * sc) - lift, top = y + Math.round(oy * sc);
   const wpn = () => {
     if (!def || !def.blade || a.dead) return;
     const col = a.kind === 'wight' ? '#9fe8ff' : '#b8bec6', len = Math.round(def.blade * (sc > 1 ? 1.15 : 1)), kind = def.look === 'brute' ? 'axe' : null;
@@ -1644,7 +1644,7 @@ function drawDialog() {
   if (dlg.chars >= page.lines.join(' ').length && blink()) { ctx.fillStyle = GOLD; ctx.fillRect(bx + bw - 12, by + bh - 9, 5, 1); ctx.fillRect(bx + bw - 11, by + bh - 8, 3, 1); ctx.fillRect(bx + bw - 10, by + bh - 7, 1, 1); }
 }
 function drawMenu() {
-  const x = 16, y = 12, w = W - 32, h = H - 24;
+  const w = 288, h = 156, x = (W - w) >> 1, y = (H - h) >> 1;
   ctx.fillStyle = 'rgba(5,4,10,0.6)'; ctx.fillRect(0, 0, W, H);
   panel(x, y, w, h);
   let tx = x + 10;
