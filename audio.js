@@ -112,6 +112,29 @@ export function bell(vol = 1) {
   noise(0.05, { v: 0.2 * vol, f: 2500 });
 }
 
+// one babbled syllable: a buzzing throat shaped by two vowel formants
+export function syllable({ f, dur = 0.09, vowel = [700, 1200], type = 'sawtooth', v = 0.1, slide = 0, rough = 0 }) {
+  if (!ac) return;
+  const t = ac.currentTime, g = ac.createGain();
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + 0.014);
+  g.gain.setValueAtTime(v, t + dur * 0.55); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  const src = [[f, 1]];
+  if (rough) src.push([f * 0.503, rough], [f * 1.012, rough * 0.6]);
+  const mix = ac.createGain(); mix.gain.value = 1;
+  for (const [hz, amp] of src) {
+    const o = ac.createOscillator(), og = ac.createGain();
+    o.type = type; o.frequency.setValueAtTime(hz, t); o.frequency.exponentialRampToValueAtTime(Math.max(25, hz * (1 + slide)), t + dur);
+    og.gain.value = amp; o.connect(og); og.connect(mix); o.start(t); o.stop(t + dur + 0.05);
+  }
+  for (const [hz, q, amp] of [[vowel[0], 5, 1.6], [vowel[1], 8, 0.9]]) {
+    const bp = ac.createBiquadFilter(), bg = ac.createGain();
+    bp.type = 'bandpass'; bp.frequency.value = hz; bp.Q.value = q; bg.gain.value = amp;
+    mix.connect(bp); bp.connect(bg); bg.connect(g);
+  }
+  const dry = ac.createGain(); dry.gain.value = 0.12; mix.connect(dry); dry.connect(g);
+  g.connect(sfxBus);
+}
+
 export const sfx = {
   swing() { noise(0.16, { v: 0.22, f: 500, type: 'bandpass', q: 1.5, f2: 2400 }); },
   heavy() { noise(0.28, { v: 0.3, f: 300, type: 'bandpass', q: 1.2, f2: 1800 }); },

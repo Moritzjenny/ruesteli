@@ -38,13 +38,25 @@ const dirOf = (a) => (Math.abs(Math.cos(a)) > Math.abs(Math.sin(a)) ? (Math.cos(
 
 // ---------------------------------------------------------------- data
 const MON = {
-  wolf: { name: 'Wolf', hp: 28, dmg: 8, spd: 64, range: 36, wind: 0.45, rec: 0.75, aggro: 92, xp: 12, lunge: 215, r: 5, team: 'mon', blood: '#8a2a30' },
-  bandit: { name: 'Crow', look: 'bandit', hp: 46, dmg: 11, spd: 47, range: 21, wind: 0.42, rec: 0.6, aggro: 84, xp: 20, blade: 11, team: 'bandit', blood: '#8a2a30' },
-  archer: { name: 'Crow archer', look: 'archer', hp: 32, dmg: 10, spd: 40, range: 118, keep: 64, wind: 0.75, rec: 1.0, aggro: 130, xp: 22, ranged: true, team: 'bandit', blood: '#8a2a30' },
-  varga: { name: 'Varga, the Crow', look: 'varga', hp: 150, dmg: 16, spd: 54, range: 23, wind: 0.36, rec: 0.5, aggro: 120, xp: 90, blade: 13, boss: true, team: 'bandit', blood: '#8a2a30' },
-  drowned: { name: 'Drowned', look: 'drowned', hp: 62, dmg: 15, spd: 30, range: 21, wind: 0.68, rec: 0.9, aggro: 76, xp: 18, blade: 0, team: 'mon', blood: '#3f6a55' },
-  skeleton: { name: 'Risen', look: 'skeleton', hp: 48, dmg: 13, spd: 45, range: 21, wind: 0.45, rec: 0.6, aggro: 110, xp: 22, blade: 11, team: 'mon', blood: '#cfc8b4' },
-  wight: { name: 'Sir Aldric, the Sworn', hp: 340, dmg: 22, spd: 38, range: 30, wind: 0.62, rec: 0.75, aggro: 200, xp: 250, blade: 19, boss: true, team: 'mon', blood: '#7fd8e8', arc: 1.7 },
+  // pack: circles and takes turns lunging     guard: parries blows from the front     combo: chained swings
+  // dodge: chance to spring back from a swing  tough: only heavy blows stagger         lurch: sudden long grab
+  wolf: { name: 'Wolf', hp: 34, dmg: 11, spd: 70, range: 58, wind: 0.42, rec: 0.5, aggro: 100, xp: 14, lunge: 230, r: 5, team: 'mon', blood: '#8a2a30', pack: true },
+  bandit: { name: 'Crow', look: 'bandit', hp: 58, dmg: 14, spd: 50, range: 21, wind: 0.42, rec: 0.6, aggro: 90, xp: 24, blade: 11, team: 'bandit', blood: '#8a2a30', guard: 2, combo: 2, dodge: 0.3 },
+  archer: { name: 'Crow archer', look: 'archer', hp: 34, dmg: 13, spd: 46, range: 124, keep: 70, wind: 0.7, rec: 0.9, aggro: 136, xp: 24, ranged: true, team: 'bandit', blood: '#8a2a30' },
+  varga: { name: 'Varga, the Crow', look: 'varga', hp: 230, dmg: 19, spd: 58, range: 23, wind: 0.34, rec: 0.5, aggro: 120, xp: 110, blade: 13, boss: true, team: 'bandit', blood: '#8a2a30', guard: 3, combo: 3, dodge: 0.5 },
+  drowned: { name: 'Drowned', look: 'drowned', hp: 84, dmg: 19, spd: 30, range: 21, wind: 0.66, rec: 0.9, aggro: 80, xp: 22, blade: 0, team: 'mon', blood: '#3f6a55', tough: true, lurch: 175 },
+  skeleton: { name: 'Risen', look: 'skeleton', hp: 52, dmg: 15, spd: 50, range: 21, wind: 0.4, rec: 0.7, aggro: 110, xp: 24, blade: 11, team: 'mon', blood: '#cfc8b4', combo: 3 },
+  wight: { name: 'Sir Aldric, the Sworn', hp: 480, dmg: 25, spd: 40, range: 30, wind: 0.6, rec: 0.7, aggro: 200, xp: 250, blade: 19, boss: true, team: 'mon', blood: '#7fd8e8', arc: 1.7, combo: 2, toll: 50 },
+};
+// weapon classes: how a weapon handles matters more than its numbers
+//   dur: length of a swing   hitAt: when it lands   arc: half-width of what it hits   sweep: how far the blade travels
+//   st: stamina   kb: knockback   step: lunge forward   ramp: combo damage gain per chained blow
+const WCLASS = {
+  blunt: { label: 'CLUB', dur: 0.4, hitAt: 0.32, arc: 1.25, sweep: 1.5, st: 13, kb: 1.3, step: 30, ramp: 0.12, stun: 1.6 },
+  sword: { label: 'SWORD', dur: 0.36, hitAt: 0.3, arc: 1.3, sweep: 1.5, st: 11, kb: 1, step: 34, ramp: 0.18 },
+  dagger: { label: 'DAGGER', dur: 0.22, hitAt: 0.3, arc: 0.85, sweep: 0.9, st: 6, kb: 0.3, step: 85, ramp: 0.08, light: true },
+  spear: { label: 'SPEAR', dur: 0.46, hitAt: 0.36, arc: 0.3, sweep: 0, st: 14, kb: 1.6, step: 12, ramp: 0.1, thrust: true },
+  axe: { label: 'AXE', dur: 0.62, hitAt: 0.46, arc: 2.5, sweep: 2.6, st: 23, kb: 2.1, step: 18, ramp: 0.25, crush: true },
 };
 const frames = {};
 for (const k in art.LOOKS) frames[k] = art.human(art.LOOKS[k]);
@@ -78,6 +90,7 @@ let G = loadSave() || newState();
 const maxHp = () => 50 + G.p.vit * 10 + (G.p.perks.oath ? 25 : 0);
 const maxSt = () => 70 + G.p.end * 10;
 const weapon = () => ITEMS[G.p.weapon];
+const wcls = () => WCLASS[weapon().cls] || WCLASS.sword;
 const damage = () => weapon().dmg + G.p.str * 1.5;
 const armor = () => ITEMS[G.p.armor].def + (G.p.perks.oath ? 1 : 0);
 const xpNeed = (l = G.p.lvl) => Math.round(40 * Math.pow(l, 1.6));
@@ -141,7 +154,7 @@ const A = {
 function freeSpot(x, y) {
   for (let r = 0; r < 4; r++) for (let a = 0; a < 8; a++) {
     const nx = x + Math.cos(a * 0.785) * r * 12, ny = y + Math.sin(a * 0.785) * r * 12;
-    if (!blocked(nx, ny)) return [nx, ny];
+    if (!blocked(nx, ny) && !inRound(nx, ny)) return [nx, ny];
   }
   return [x, y];
 }
@@ -149,7 +162,7 @@ function spawn(kind, x, y, o = {}) {
   const def = MON[kind];
   [x, y] = freeSpot(x, y);
   const a = { kind, def, x, y, hx: x, hy: y, hp: def.hp, maxhp: def.hp, state: 'idle', t: 0, ang: Math.PI / 2, walkT: 0, flash: 0, kx: 0, ky: 0, face: 1,
-    poise: 0, team: def.team, frames: def.look ? frames[def.look] : null, alert: 0, ...o };
+    poise: 0, guard: def.guard || 0, wait: 0, orbit: Math.random() < 0.5 ? -1 : 1, chain: 0, team: def.team, frames: def.look ? frames[def.look] : null, alert: 0, ...o };
   actors.push(a);
   return a;
 }
@@ -181,14 +194,28 @@ const dormant = (a) => a.night && a.state === 'idle' && (!isNight() || G.f.wight
 const anyHostileNear = (r) => actors.some((a) => hostile(a) && a.state !== 'idle' && Math.hypot(a.x - P.x, a.y - P.y) < r);
 
 function blocked(x, y) {
-  const l = Math.floor((x - 4) / TS), r = Math.floor((x + 3) / TS), tp = Math.floor((y - 5) / TS), b = Math.floor(y / TS);
+  const l = Math.floor((x - 3) / TS), r = Math.floor((x + 2) / TS), tp = Math.floor((y - 4) / TS), b = Math.floor(y / TS);
   return world.solid(l, tp) || world.solid(r, tp) || world.solid(l, b) || world.solid(r, b);
 }
+const BODY = 3;
+function inRound(x, y) {
+  for (const c of world.roundsNear(x, y - 2)) if (Math.hypot(x - c.x, y - 2 - c.y) < c.r + BODY - 0.5) return true;
+  return false;
+}
 function tryMove(o, dx, dy) {
-  let moved = 0;
-  if (dx && !blocked(o.x + dx, o.y)) { o.x += dx; moved += Math.abs(dx); }
-  if (dy && !blocked(o.x, o.y + dy)) { o.y += dy; moved += Math.abs(dy); }
-  return moved;
+  const ox = o.x, oy = o.y;
+  let hitX = false, hitY = false;
+  if (dx) { if (!blocked(o.x + dx, o.y)) o.x += dx; else hitX = true; }
+  if (dy) { if (!blocked(o.x, o.y + dy)) o.y += dy; else hitY = true; }
+  // walls: when one axis is blocked right at a corner, slip around it instead of sticking
+  if (hitX && !dy) for (const k of [2, -2, 4, -4, 6, -6]) if (!blocked(o.x + dx, o.y + k) && !blocked(o.x, o.y + Math.sign(k))) { o.y += Math.sign(k) * Math.abs(dx); break; }
+  if (hitY && !dx) for (const k of [2, -2, 4, -4, 6, -6]) if (!blocked(o.x + k, o.y + dy) && !blocked(o.x + Math.sign(k), o.y)) { o.x += Math.sign(k) * Math.abs(dy); break; }
+  // trunks and boulders are round: get pushed out along the surface, which slides you past
+  for (const c of world.roundsNear(o.x, o.y - 2)) {
+    const ex = o.x - c.x, ey = o.y - 2 - c.y, d = Math.hypot(ex, ey) || 0.01, min = c.r + BODY;
+    if (d < min) { const nx = c.x + ex / d * min, ny = c.y + ey / d * min + 2; if (!blocked(nx, ny)) { o.x = nx; o.y = ny; } else { o.x = ox; o.y = oy; } }
+  }
+  return Math.abs(o.x - ox) + Math.abs(o.y - oy);
 }
 
 // ---------------------------------------------------------------- things you can use
@@ -309,7 +336,7 @@ function showTopics() {
   dlg.sel = 0; dlg.pages = [];
 }
 function play(lines, after) { dlg.pages = pagesOf(lines); dlg.pi = 0; dlg.chars = 0; dlg.options = null; dlg.after = after; speakPage(); }
-function speakPage() { const pg = dlg?.pages[dlg.pi]; if (pg) { dlg.blip = 0; if (pg.speak) voice.say(pg.name, pg.speak); } }
+function speakPage() {}
 function choose(o) {
   if (o.leave) return closeDialog();
   const tp = o.tp;
@@ -317,7 +344,7 @@ function choose(o) {
   play(typeof tp.say === 'function' ? tp.say(G, A) : tp.say, () => { tp.then?.(G, A); if (!dlg) return; if (tp.end) closeDialog(); else showTopics(); });
 }
 function closeDialog() {
-  dlg = null; mode = 'play'; voice.hush();
+  dlg = null; mode = 'play';
   if (pendingEnd) { pendingEnd = false; showEnding(); }
   save();
 }
@@ -337,12 +364,13 @@ function updateDialog(dt) {
     return;
   }
   const page = dlg.pages[dlg.pi], len = page.lines.join(' ').length;
-  dlg.chars += dt * (voice.mode === 'speak' ? 45 : 90);
-  if (voice.mumbling && page.name && dlg.chars < len && dlg.chars >= dlg.blip) { dlg.blip = dlg.chars + 3; audio.sfx.blip(voice.pitchOf(page.name)); }
-  if (input.hit('back')) { voice.hush(); dlg.pi = dlg.pages.length; dlg.after(); return; }
+  const shown = dlg.chars;
+  dlg.chars += dt * voice.rate(page.name);
+  if (shown < len) voice.tick(page.name, page.lines.join(' '), shown, dlg.chars);
+  if (input.hit('back')) { dlg.pi = dlg.pages.length; dlg.after(); return; }
   if (!ok) return;
   if (dlg.chars < len) dlg.chars = len;
-  else if (++dlg.pi >= dlg.pages.length) { voice.hush(); dlg.after(); }
+  else if (++dlg.pi >= dlg.pages.length) dlg.after();
   else { dlg.chars = 0; speakPage(); }
 }
 
@@ -386,37 +414,57 @@ function startAttack() {
   if (best && hostile(best)) ang = Math.atan2(best.y - P.y, best.x - P.x);
   // combo: each swing chained in rhythm hits harder; with Heavy Hand every third is a crushing blow
   if (P.comboT <= 0) P.combo = 0;
-  const heavy = !!G.p.perks.heavy && P.combo % 3 === 2;
+  const c = wcls(), heavy = !!G.p.perks.heavy && P.combo % 3 === 2 && !c.light;
   P.aim = ang;
-  P.atk = { t: 0, dur: heavy ? 0.42 : 0.27, hit: false, heavy, side: P.combo % 2 ? -1 : 1, ang, mult: 1 + Math.min(P.combo, 3) * 0.15 };
+  P.atk = { t: 0, dur: c.dur * (heavy ? 1.4 : 1), hit: false, heavy, side: P.combo % 2 ? -1 : 1, ang, c, mult: 1 + Math.min(P.combo, 3) * c.ramp };
   P.combo++; P.queue = false;
-  P.st -= heavy ? 18 : 11; P.stDelay = 0.55;
-  audio.sfx[heavy ? 'heavy' : 'swing']();
+  P.st -= c.st + (heavy ? 7 : 0); P.stDelay = 0.6;
+  audio.sfx[heavy || c.crush ? 'heavy' : 'swing']();
 }
 function playerStrike() {
-  const at = P.atk, reach = weapon().reach + (at.heavy ? 4 : 0);
+  const at = P.atk, c = at.c, reach = weapon().reach + (at.heavy ? 4 : 0);
   let any = false;
   for (const a of actors) {
     if (a.dead || a.isNpc || dormant(a)) continue;
     const d = Math.hypot(a.x - P.x, a.y - P.y);
     if (d > reach + (a.def.r || 5) + (a.def.boss ? 4 : 0)) continue;
-    if (d > 8 && Math.abs(angDiff(Math.atan2(a.y - P.y, a.x - P.x), at.ang)) > 1.3) continue;
-    hitActor(a, Math.round(damage() * at.mult * (at.heavy ? 1.7 : 1) * rand(0.9, 1.1)), at.ang, at.heavy);
+    const toA = Math.atan2(a.y - P.y, a.x - P.x);
+    // a thrust hits a narrow lane; up close everything connects
+    if (d > 8 && Math.abs(angDiff(toA, at.ang)) > (c.thrust ? Math.max(c.arc, Math.atan2(7, d)) : c.arc)) continue;
+    let dmg = damage() * at.mult * (at.heavy ? 1.7 : 1) * rand(0.9, 1.1), tag = null;
+    // daggers reward getting behind a foe or catching one off balance
+    if (c.light && (a.state === 'stagger' || a.state === 'recover' || Math.abs(angDiff(at.ang, a.ang)) < 1.1)) { dmg *= 2.6; tag = 'BACKSTAB'; }
+    // spears punish a foe who is committed to an attack, and stop it cold
+    if (c.thrust && (a.state === 'windup' || a.state === 'strike')) { dmg *= 1.7; tag = 'COUNTER'; }
+    hitActor(a, Math.round(dmg), c.thrust ? at.ang : toA, { heavy: at.heavy, c, tag });
     any = true;
   }
-  if (any) { hitstop = at.heavy ? 0.1 : 0.055; shake = Math.max(shake, at.heavy ? 5 : 2.5); }
+  if (any) { const big = at.heavy || c.crush; hitstop = big ? 0.11 : c.light ? 0.03 : 0.055; shake = Math.max(shake, big ? 5.5 : c.light ? 1.2 : 2.5); }
 }
-function hitActor(a, dmg, ang, heavy) {
+function hitActor(a, dmg, ang, { heavy = false, c = WCLASS.sword, tag = null } = {}) {
   if (a.team === 'bandit' && !hostile(a)) { G.f.banditWar = 1; G.f.duel = G.f.duel === 'won' ? 'won' : null; toast('THE CROWS DRAW STEEL', BLOOD); }
   if (a.id === 'halvard' && !G.f.halvardWar) { G.f.halvardWar = 1; audio.sfx.moan(); }
   if (a.kind === 'wight' && !G.f.wightWar) { G.f.wightWar = 1; G.f.met_wight = 1; audio.sfx.wail(); }
+  const big = heavy || c.crush;
+  // a ready foe turns aside blows that come from the front; flank them, wait for an opening, or break the guard
+  const ready = a.state === 'chase' || a.state === 'idle' || (a.state === 'windup' && a.t > a.def.wind * 0.5);
+  if (a.guard > 0 && ready && tag !== 'BACKSTAB' && Math.abs(angDiff(ang + Math.PI, a.ang)) < 1.25) {
+    a.guard -= big ? 3 : 1; a.flash = 0.06; a.state = 'chase'; a.wait = Math.max(a.wait, 0.25);
+    burst(a.x - Math.cos(ang) * 6, a.y - 9, 6, { sp: 90, life: 0.25, c: ['#ffffff', '#ffe07a'] });
+    if (a.guard <= 0) { a.state = 'stagger'; a.t = 1.0; a.poise = 0; audio.sfx.parry(); floater('GUARD BROKEN', a.x, a.y - 22, '#ffd870'); if (!big) return; }
+    else { audio.sfx.block(); floater('PARRIED', a.x, a.y - 20, '#b8bec6'); P.kx = -Math.cos(ang) * 70; P.ky = -Math.sin(ang) * 70; P.st -= 6; P.combo = 0; P.comboT = 0; return; }
+  }
   a.hp -= dmg; a.flash = 0.12;
-  const kb = (heavy ? 190 : 120) * (a.def.boss ? 0.3 : 1);
+  const kb = (heavy ? 190 : 120) * c.kb * (a.def.boss ? 0.3 : a.def.tough ? 0.5 : 1);
   a.kx = Math.cos(ang) * kb; a.ky = Math.sin(ang) * kb;
   if (a.state === 'idle' || a.state === 'home') { a.state = 'chase'; a.alert = 0.6; }
-  if (a.poise <= 0 && a.state !== 'strike' && (!a.def.boss || heavy)) { a.state = 'stagger'; a.t = heavy ? 0.5 : 0.24; a.poise = 1.3; }
-  floater(String(dmg), a.x + rand(-3, 3), a.y - 18, heavy ? '#ffd870' : '#ffffff');
-  burst(a.x, a.y - 7, heavy ? 12 : 7, { sp: 90, life: 0.4, c: a.def.blood, ang, g: 200 });
+  const stops = tag === 'COUNTER' || big || (!c.light && !a.def.boss && !(a.def.tough && !c.stun));
+  if (stops && (a.poise <= 0 || tag === 'COUNTER') && (a.state !== 'strike' || tag === 'COUNTER' || big) && a.state !== 'stagger') {
+    a.state = 'stagger'; a.t = (big ? 0.55 : 0.26) * (c.stun || 1) * (a.def.boss ? 0.6 : 1); a.poise = a.def.boss ? 2.4 : 1.3; a.chain = 0;
+  }
+  if (tag) floater(tag, a.x, a.y - 27, '#9ff4ff');
+  floater(String(dmg), a.x + rand(-3, 3), a.y - 18, big || tag ? '#ffd870' : '#ffffff');
+  burst(a.x, a.y - 7, big ? 12 : 7, { sp: 90, life: 0.4, c: a.def.blood, ang, g: 200 });
   audio.sfx[weapon().wood ? 'wood' : 'hit']();
   if (a.id === 'varga' && G.f.duel === 'on' && !G.f.banditWar && a.hp <= a.maxhp * 0.35) {
     a.hp = Math.max(a.hp, 1); a.state = 'idle'; G.f.duel = 'won'; G.f.crateGot = 1;
@@ -450,7 +498,7 @@ function hurtPlayer(a, dmg, ang) {
   if (P.dead || P.inv > 0 || (P.rollT > 0.08)) return;
   if (P.blocking && Math.abs(angDiff(P.aim, ang + Math.PI)) < 1.6) {
     if (G.p.perks.riposte && P.blockT < 0.22 && a) {
-      a.state = 'stagger'; a.t = a.def.boss ? 0.8 : 1.2; a.poise = 0; a.flash = 0.2;
+      a.state = 'stagger'; a.t = a.def.boss ? 0.8 : 1.2; a.poise = 0; a.flash = 0.2; a.guard = 0; a.chain = 0;
       audio.sfx.parry(); hitstop = 0.09; shake = 3; floater('RIPOSTE', P.x, P.y - 22, '#9ff4ff');
       burst(P.x + Math.cos(P.aim) * 8, P.y - 8, 10, { sp: 100, life: 0.3, c: ['#ffffff', '#ffe07a'] });
       return;
@@ -494,6 +542,7 @@ function consume(id) {
 function updatePlayer(dt) {
   const bog = world.tileAt(Math.floor(P.x / TS), Math.floor((P.y - 2) / TS)) === world.BOG;
   let ix = input.dx, iy = input.dy;
+  if (dt > 0) { P.vx = (P.x - (P.lx ?? P.x)) / dt; P.vy = (P.y - (P.ly ?? P.y)) / dt; P.lx = P.x; P.ly = P.y; }
   if (ix && iy) { ix *= Math.SQRT1_2; iy *= Math.SQRT1_2; }
   P.inv = Math.max(0, P.inv - dt); P.hurtT = Math.max(0, P.hurtT - dt); P.potionCd = Math.max(0, P.potionCd - dt);
   P.comboT = Math.max(0, P.comboT - dt);
@@ -508,18 +557,18 @@ function updatePlayer(dt) {
   if (P.atk) {
     const at = P.atk;
     at.t += dt;
-    if (!at.hit && at.t >= at.dur * 0.3) { at.hit = true; playerStrike(); }
-    if (at.t < at.dur * 0.4) tryMove(P, Math.cos(at.ang) * 34 * dt, Math.sin(at.ang) * 34 * dt);
+    if (!at.hit && at.t >= at.dur * at.c.hitAt) { at.hit = true; playerStrike(); }
+    if (at.t < at.dur * 0.4) tryMove(P, Math.cos(at.ang) * at.c.step * dt, Math.sin(at.ang) * at.c.step * dt);
     // rhythm: the next blow must be asked for as this one lands, not before. Mashing breaks the combo.
-    const open = at.dur * 0.55;
+    const open = at.dur * 0.62;
     if (!at.glint && at.t >= open) { at.glint = true; audio.sfx.tick(); }
     if (input.hit('act')) { if (at.t < open) at.early = true; else if (!at.early) P.queue = true; }
     if (at.t >= at.dur) {
       P.atk = null;
       if (at.early) {
-        P.combo = 0; P.comboT = 0; P.lock = 0.5; P.queue = false; stFlash = 0.3; audio.sfx.deny();
+        P.combo = 0; P.comboT = 0; P.lock = 0.6; P.queue = false; stFlash = 0.3; audio.sfx.deny();
         floater('TOO HASTY', P.x, P.y - 22, '#c9a84a');
-      } else { P.comboT = 0.3; if (P.queue) startAttack(); }
+      } else { P.comboT = 0.34; if (P.queue) startAttack(); }
     }
   }
   P.lock = Math.max(0, (P.lock || 0) - dt);
@@ -562,41 +611,76 @@ function updateActor(a, dt) {
     return;
   }
   const enraged = a.kind === 'wight' && a.hp < a.maxhp * 0.5;
-  const spd = def.spd * (enraged ? 1.4 : 1), wind = def.wind * (enraged ? 0.75 : 1);
+  const spd = def.spd * (enraged ? 1.4 : 1), wind = def.wind * (enraged ? 0.75 : 1), toP = Math.atan2(dy, dx);
   const walk = (ang, s) => {
     let mx = Math.cos(ang) * s * dt, my = Math.sin(ang) * s * dt;
     if (a.detourT > 0) { a.detourT -= dt; const pa = ang + a.detour * 1.4; mx = Math.cos(pa) * s * dt; my = Math.sin(pa) * s * dt; }
-    if (tryMove(a, mx, my) < s * dt * 0.4 && !(a.detourT > 0)) { a.detour = Math.random() < 0.5 ? -1 : 1; a.detourT = 0.5; }
+    if (tryMove(a, mx, my) < s * dt * 0.4 && !(a.detourT > 0)) { a.detour = Math.random() < 0.5 ? -1 : 1; a.detourT = 0.5; a.orbit = -a.orbit; }
     a.walkT += dt; a.face = Math.cos(ang) < 0 ? -1 : 1;
   };
+  // foes take turns: only a couple commit at once, the rest circle and look for your back
+  const busy = () => actors.filter((o) => o !== a && !o.dead && !o.def?.ranged && (o.state === 'windup' || o.state === 'strike')).length;
+  const begin = (kind, k = 1) => { a.state = 'windup'; a.atk = kind; a.t = wind * k; a.ang = toP; };
+  a.wait = Math.max(0, a.wait - dt); a.dodgeCd = Math.max(0, (a.dodgeCd || 0) - dt);
   switch (a.state) {
     case 'idle':
-      if (d < def.aggro * (a.kind === 'drowned' && G.p.perks.charm ? 0.5 : 1) && !P.dead) { a.state = 'chase'; a.alert = 0.7; audio.sfx[a.kind === 'wolf' ? 'growl' : a.kind === 'drowned' ? 'moan' : a.kind === 'skeleton' ? 'rattle' : 'select'](); }
+      if (d < def.aggro * (a.kind === 'drowned' && G.p.perks.charm ? 0.5 : 1) && !P.dead) {
+        a.state = 'chase'; a.alert = 0.7; a.wait = rand(0.2, 0.7);
+        audio.sfx[a.kind === 'wolf' ? 'growl' : a.kind === 'drowned' ? 'moan' : a.kind === 'skeleton' ? 'rattle' : 'select']();
+        // one howl wakes the pack
+        for (const o of actors) if (o !== a && o.kind === a.kind && !o.dead && o.state === 'idle' && hostile(o) && !dormant(o) && Math.hypot(o.x - a.x, o.y - a.y) < 96) { o.state = 'chase'; o.alert = 0.7; o.wait = rand(0.5, 1.4); }
+      }
       break;
     case 'chase': {
-      a.ang = Math.atan2(dy, dx);
-      if (P.dead || d > def.aggro * 2.6 || (!def.boss && Math.hypot(a.x - a.hx, a.y - a.hy) > 300)) { a.state = 'home'; break; }
+      a.ang = toP;
+      if (P.dead || d > def.aggro * 2.6 || (!def.boss && Math.hypot(a.x - a.hx, a.y - a.hy) > 320)) { a.state = 'home'; break; }
+      if (def.dodge && P.atk && P.atk.t < 0.1 && d < weapon().reach + 12 && a.dodgeCd <= 0 && Math.random() < def.dodge * 0.5) {
+        a.state = 'dodge'; a.t = 0.2; a.dang = toP + Math.PI + a.orbit * 0.7; a.dodgeCd = 1.6; audio.sfx.roll(); break;
+      }
       if (def.ranged) {
-        if (d < def.keep - 12) walk(a.ang + Math.PI, spd);
-        else if (d < def.range) { a.state = 'windup'; a.t = wind; }
-        else walk(a.ang, spd);
-      } else if (d < def.range * 0.88) { a.state = 'windup'; a.t = wind; }
-      else walk(a.ang, spd);
+        if (d < def.keep - 14) walk(toP + Math.PI + a.orbit * 0.5, spd * 1.15);
+        else if (d < def.range && a.wait <= 0) begin('shot');
+        else if (d < def.range) walk(toP + a.orbit * 1.57, spd * 0.6);
+        else walk(toP, spd);
+      } else if (def.pack) {
+        const ring = 44;
+        if (a.wait <= 0 && d < def.range && busy() < 2) begin('lunge');
+        else if (d > ring + 12) walk(toP, spd);
+        else if (d < ring - 14) walk(toP + Math.PI + a.orbit * 0.6, spd * 0.8);
+        else walk(toP + a.orbit * 1.5, spd * 0.8);
+      } else if (def.lurch && d > 34 && d < 74 && a.wait <= 0 && busy() < 2) begin('lurch', 1.25);
+      else if (def.boss && d > 60 && d < 110 && a.wait <= 0 && a.kind === 'varga') begin('lurch', 0.9);
+      else if (d < def.range * 0.9) {
+        if (a.wait <= 0 && (def.boss || busy() < 2)) begin(def.toll && Math.random() < (enraged ? 0.45 : 0.25) ? 'toll' : 'swing', 1);
+        else walk(toP + a.orbit * 1.57, spd * 0.55);
+      } else if (def.toll && d < def.toll && a.wait <= 0 && Math.random() < dt * 1.2) begin('toll', 1.5);
+      else if (d < 46 && busy() >= 2 && !def.boss) walk(toP + a.orbit * 1.4, spd * 0.7);
+      else walk(toP, spd);
       break;
     }
+    case 'dodge':
+      tryMove(a, Math.cos(a.dang) * 150 * dt, Math.sin(a.dang) * 150 * dt); a.ang = toP;
+      a.t -= dt; if (a.t <= 0) { a.state = 'chase'; a.wait = Math.min(a.wait, 0.15); }
+      break;
     case 'windup':
-      if (def.ranged) a.ang = Math.atan2(dy, dx);
+      // tracks you for the first half, then commits: dodge late, not early
+      if (def.ranged || a.t > wind * 0.45) a.ang = toP;
       a.t -= dt;
       if (a.t <= 0) {
         a.state = 'strike'; a.hitDone = false;
-        if (def.lunge) { a.t = 0.27; audio.sfx.swing(); }
+        if (a.atk === 'lunge' || a.atk === 'lurch') { a.t = a.atk === 'lurch' ? 0.36 : 0.27; a.lspd = a.atk === 'lurch' ? (def.lurch || 200) : def.lunge; audio.sfx.swing(); }
         else if (def.ranged) {
           a.t = 0.1; audio.sfx.arrow();
-          const aa = Math.atan2(P.y - a.y, P.x - a.x) + rand(-0.06, 0.06);
-          arrows.push({ x: a.x, y: a.y - 7, vx: Math.cos(aa) * 175, vy: Math.sin(aa) * 175, life: 1.4, dmg: def.dmg, ang: aa });
+          // leads a moving target
+          const tt = d / 185 * 0.75, aa = Math.atan2(P.y + (P.vy || 0) * tt - a.y, P.x + (P.vx || 0) * tt - a.x) + rand(-0.04, 0.04);
+          arrows.push({ x: a.x, y: a.y - 7, vx: Math.cos(aa) * 185, vy: Math.sin(aa) * 185, life: 1.4, dmg: def.dmg, ang: aa });
+        } else if (a.atk === 'toll') {
+          a.t = 0.3; audio.bell(0.7); shake = Math.max(shake, 5); a.ring = 0.35;
+          burst(a.x, a.y - 10, 30, { sp: 150, life: 0.35, c: ['#9ff4ff', '#d8faff'] });
+          if (d < def.toll && P.rollT <= 0) { P.blocking = false; hurtPlayer(a, Math.round(def.dmg * 1.15), toP); }
         } else {
           a.t = 0.16; audio.sfx[def.boss ? 'heavy' : 'swing']();
-          tryMove(a, Math.cos(a.ang) * 5, Math.sin(a.ang) * 5);
+          tryMove(a, Math.cos(a.ang) * 6, Math.sin(a.ang) * 6);
           const d2 = Math.hypot(P.x - a.x, P.y - a.y);
           if (d2 < def.range + 7 && Math.abs(angDiff(Math.atan2(P.y - a.y, P.x - a.x), a.ang)) < (def.arc || 1.15)) hurtPlayer(a, def.dmg, a.ang);
         }
@@ -604,21 +688,36 @@ function updateActor(a, dt) {
       break;
     case 'strike':
       a.t -= dt;
-      if (def.lunge) {
-        tryMove(a, Math.cos(a.ang) * def.lunge * dt, Math.sin(a.ang) * def.lunge * dt);
+      if (a.atk === 'lunge' || a.atk === 'lurch') {
+        tryMove(a, Math.cos(a.ang) * a.lspd * dt, Math.sin(a.ang) * a.lspd * dt);
         a.face = Math.cos(a.ang) < 0 ? -1 : 1;
-        if (!a.hitDone && Math.hypot(P.x - a.x, P.y - a.y) < 10) { a.hitDone = true; hurtPlayer(a, def.dmg, a.ang); }
+        if (!a.hitDone && Math.hypot(P.x - a.x, P.y - a.y) < (a.atk === 'lurch' ? 12 : 10)) { a.hitDone = true; hurtPlayer(a, Math.round(def.dmg * (a.atk === 'lurch' ? 1.2 : 1)), a.ang); }
       }
-      if (a.t <= 0) { a.state = 'recover'; a.t = def.rec * (enraged ? 0.7 : 1); }
+      if (a.t <= 0) {
+        const more = def.combo && a.chain < def.combo - 1 && a.atk === 'swing' && d < def.range * 1.9 && Math.random() < (enraged ? 0.9 : 0.7);
+        if (more) { a.chain++; a.state = 'windup'; a.atk = 'swing'; a.t = wind * 0.55; a.ang = toP; tryMove(a, Math.cos(toP) * 5, Math.sin(toP) * 5); }
+        else {
+          a.chain = 0; a.orbit = Math.random() < 0.5 ? -1 : 1; a.wait = rand(0.5, 1.5) * (enraged ? 0.5 : 1);
+          if (def.guard && a.guard <= 0) a.guard = def.guard;
+          if (def.pack) { a.state = 'recover'; a.t = 0.3; a.flee = rand(0.5, 0.9); } else { a.state = 'recover'; a.t = def.rec * (enraged ? 0.7 : 1); }
+        }
+      }
+      break;
+    case 'retreat':
+      walk(toP + Math.PI + a.orbit * 0.6, spd * 1.15); a.ang = toP;
+      a.t -= dt; if (a.t <= 0) a.state = 'chase';
       break;
     case 'recover': case 'stagger':
       a.t -= dt;
-      if (a.t <= 0) a.state = 'chase';
+      if (a.t <= 0) {
+        if (a.state === 'stagger' && def.guard) a.guard = def.guard;
+        if (a.state === 'recover' && a.flee) { a.state = 'retreat'; a.t = a.flee; a.flee = 0; } else a.state = 'chase';
+      }
       break;
     case 'home': {
       const hd = Math.hypot(a.hx - a.x, a.hy - a.y);
       if (d < def.aggro * 0.7 && !P.dead) { a.state = 'chase'; break; }
-      if (hd < 6) { a.state = 'idle'; a.hp = a.maxhp; break; }
+      if (hd < 6) { a.state = 'idle'; a.hp = a.maxhp; a.guard = def.guard || 0; break; }
       a.ang = Math.atan2(a.hy - a.y, a.hx - a.x); walk(a.ang, spd);
       break;
     }
@@ -718,8 +817,8 @@ function startGame(fresh) {
 function update(dt) {
   t += dt;
   input.poll();
-  if (input.hit('mute') && audio.toggleMute()) voice.hush();
-  if (input.hit('voice')) toast('VOICES: ' + { speak: 'SPOKEN', mumble: 'MUMBLED', off: 'OFF' }[voice.cycle()], GOLD);
+  if (input.hit('mute')) audio.toggleMute();
+  if (input.hit('voice')) toast('VOICES: ' + (voice.toggle() ? 'ON' : 'OFF'), GOLD);
   if (fade) {
     const before = fade.t; fade.t += dt;
     if (before < 0.4 && fade.t >= 0.4) fade.mid();
@@ -837,12 +936,16 @@ function drawLighting(cx, cy) {
 
 // ---------------------------------------------------------------- drawing: world
 function shadow(x, y, w) { ctx.fillStyle = 'rgba(8,8,14,0.3)'; ctx.fillRect(x - w / 2 + 1, y - 1, w - 2, 3); ctx.fillRect(x - w / 2, y, w, 1); }
-function blade(x, y, ang, len, col) {
-  const c = Math.cos(ang), s = Math.sin(ang);
+function blade(x, y, ang, len, col, kind) {
+  const c = Math.cos(ang), s = Math.sin(ang), dot = (r, o = 0) => ctx.fillRect(Math.round(x + c * r - s * o), Math.round(y + s * r + c * o), 1, 1);
   for (let r = 2; r <= len; r++) {
-    ctx.fillStyle = r < 4 ? '#4a3628' : r === 4 && col !== '#7a5a3a' ? '#8a7a4a' : r === len ? '#ffffff' : col;
-    ctx.fillRect(Math.round(x + c * r), Math.round(y + s * r), 1, 1);
-    if (r > 4 && col === '#7a5a3a' && r > len - 4) ctx.fillRect(Math.round(x + c * r - s), Math.round(y + s * r + c), 1, 1);
+    if (kind === 'spear') ctx.fillStyle = r > len - 4 ? (r === len ? '#ffffff' : col) : '#6a4a30';
+    else if (kind === 'axe') ctx.fillStyle = '#6a4a30';
+    else ctx.fillStyle = r < 4 ? '#4a3628' : r === 4 && col !== '#7a5a3a' ? '#8a7a4a' : r === len ? '#ffffff' : col;
+    dot(r);
+    if (kind === 'spear' && r === len - 3) { dot(r, 1); dot(r, -1); }
+    if (kind === 'axe' && r >= len - 4) { ctx.fillStyle = r === len - 4 || r === len ? '#8a929a' : col; dot(r, 1); dot(r, 2); if (r > len - 4 && r < len) { ctx.fillStyle = '#ffffff'; dot(r, 3); } }
+    if (!kind && r > 4 && col === '#7a5a3a' && r > len - 4) dot(r, 1);
   }
 }
 function slash(x, y, a0, a1, len, alpha, col = '255,255,255') {
@@ -869,20 +972,30 @@ function drawPlayer(cx, cy) {
     ctx.save(); ctx.translate(x, y - 7); ctx.rotate(k * Math.PI * 2 * (P.rollDx < 0 ? -1 : 1)); ctx.drawImage(img, -6, -8); ctx.restore();
     return;
   }
-  const len = weapon().reach - 7;
+  const len = weapon().reach - 7, wk = weapon().cls === 'spear' || weapon().cls === 'axe' ? weapon().cls : null;
   const weaponDraw = () => {
     if (P.atk) {
-      const at = P.atk, k = clamp(at.t / (at.dur * 0.6), 0, 1), e = 1 - Math.pow(1 - k, 3), sw = at.heavy ? 1.9 : 1.5;
-      const a0 = at.ang - at.side * sw, cur = a0 + at.side * sw * 2 * e, L = len + (at.heavy ? 3 : 0);
-      slash(x, y - 7, cur - at.side * Math.min(1.6, sw * 2 * e), cur, L + 1, (1 - at.t / at.dur) * 0.9, at.heavy ? '255,216,112' : weapon().cold ? '160,240,255' : '255,255,255');
-      blade(x, y - 7, cur, L, bladeCol());
-      const gl = at.t - at.dur * 0.55;
+      const at = P.atk, c = at.c, k = clamp(at.t / (at.dur * (c.hitAt + 0.3)), 0, 1), e = 1 - Math.pow(1 - k, 3);
+      let cur = at.ang, L = len + (at.heavy ? 3 : 0), bx = x, by = y - 7;
+      if (c.thrust) {
+        // draw back, then drive the point straight out
+        const out = k < 0.35 ? -5 * (k / 0.35) : -5 + 13 * ((k - 0.35) / 0.65), back = 9;
+        bx = Math.round(x + Math.cos(cur) * (out - back)); by = Math.round(y - 7 + Math.sin(cur) * (out - back));
+        if (k > 0.35 && at.t < at.dur * 0.75) for (let i = 0; i < 9; i++) { ctx.fillStyle = `rgba(255,255,255,${0.5 - i * 0.05})`; ctx.fillRect(Math.round(bx + Math.cos(cur) * (L - i * 2)), Math.round(by + Math.sin(cur) * (L - i * 2)) + (i % 2 ? 1 : -1), 1, 1); }
+      } else {
+        const sw = c.sweep * (at.heavy ? 1.25 : 1), a0 = at.ang - at.side * sw;
+        cur = a0 + at.side * sw * 2 * e;
+        slash(x, y - 7, cur - at.side * Math.min(c.crush ? 2.6 : 1.6, sw * 2 * e), cur, L + 1, (1 - at.t / at.dur) * 0.9, at.heavy || c.crush ? '255,216,112' : weapon().cold ? '160,240,255' : '255,255,255');
+      }
+      blade(bx, by, cur, L, bladeCol(), wk);
+      const gl = at.t - at.dur * 0.62;
       if (gl >= 0 && gl < 0.1 && !at.early) {
-        const gx = Math.round(x + Math.cos(cur) * L), gy = Math.round(y - 7 + Math.sin(cur) * L);
+        const gx = Math.round(bx + Math.cos(cur) * L), gy = Math.round(by + Math.sin(cur) * L);
         ctx.fillStyle = '#ffffff'; ctx.fillRect(gx - 2, gy, 5, 1); ctx.fillRect(gx, gy - 2, 1, 5);
       }
-    } else if (P.blocking) blade(x + Math.round(Math.cos(P.aim) * 3), y - 7 + Math.round(Math.sin(P.aim) * 3), P.aim + 1.35, len * 0.8, bladeCol());
-    else blade(x + (dir === 'left' ? -3 : 3), y - 6, dir === 'left' ? 2.2 : 0.95, len * 0.75, bladeCol());
+    } else if (P.blocking) blade(x + Math.round(Math.cos(P.aim) * 3), y - 7 + Math.round(Math.sin(P.aim) * 3), P.aim + 1.35, Math.min(len, 16) * 0.8, bladeCol(), wk);
+    else if (wk === 'spear') blade(x + (dir === 'left' ? -4 : 4), y + 1, -1.45 + (dir === 'left' ? -0.2 : 0.2), len * 0.7, bladeCol(), wk);
+    else blade(x + (dir === 'left' ? -3 : 3), y - 6, dir === 'left' ? 2.2 : 0.95, Math.min(len, 16) * 0.75, bladeCol(), wk);
   };
   if (dir === 'up') weaponDraw();
   ctx.drawImage(img, x - 6, y - 15 + (P.moving && f === 0 ? -1 : 0));
@@ -894,7 +1007,7 @@ function drawActor(a, cx, cy) {
   if (dormant(a)) return;
   const x = Math.round(a.x - cx), y = Math.round(a.y - cy), def = a.def;
   let img, ox, oy;
-  const moving = a.state === 'chase' || a.state === 'home';
+  const moving = a.state === 'chase' || a.state === 'home' || a.state === 'retreat' || a.state === 'dodge';
   if (a.kind === 'wolf') {
     const set = a.face < 0 ? art.wolf.l : art.wolf.r;
     img = a.state === 'strike' ? set[2] : moving ? set[Math.floor(a.walkT * 10) % 2] : set[0];
@@ -913,10 +1026,16 @@ function drawActor(a, cx, cy) {
     if (!def || !def.blade || a.dead) return;
     const col = a.kind === 'wight' ? '#9fe8ff' : '#b8bec6';
     if (a.state === 'windup') blade(x, hand, a.ang - 2.2 + Math.sin(t * 40) * 0.05, def.blade, col);
+    else if (a.state === 'strike' && a.atk !== 'swing') blade(x, hand, a.ang + (a.atk === 'toll' ? -1.57 : 0), def.blade, col);
     else if (a.state === 'strike') { const k = 1 - a.t / 0.16, cur = a.ang - 1.9 + 3 * k; slash(x, hand, a.ang - 1.9, cur, def.blade + 1, 0.8, a.kind === 'wight' ? '160,240,255' : '255,200,200'); blade(x, hand, cur, def.blade, col); }
     else if (a.state === 'recover') blade(x, hand, a.ang + 1.1, def.blade, col);
+    else if (hostile(a) && a.guard > 0 && a.state === 'chase') blade(x + Math.round(Math.cos(a.ang) * 4), hand + Math.round(Math.sin(a.ang) * 4), a.ang + 1.4, def.blade * 0.85, col);
     else if (hostile(a)) blade(x + 3, hand + 1, 0.95, def.blade * 0.8, col);
   };
+  if (def && def.toll && a.atk === 'toll' && (a.state === 'windup' || a.ring > 0)) {
+    const k = a.state === 'windup' ? 1 : 1.25, n = 40; if (a.ring > 0 && a.state !== 'windup') a.ring -= 1 / 60;
+    for (let i = 0; i < n; i++) { const an = i / n * 6.283 + t * 2; ctx.fillStyle = `rgba(159,244,255,${a.state === 'windup' ? 0.35 + 0.3 * Math.sin(t * 24) : a.ring * 2})`; ctx.fillRect(Math.round(x + Math.cos(an) * def.toll * k), Math.round(y - 4 + Math.sin(an) * def.toll * k * 0.8), 1, 1); }
+  }
   const up = def && dirOf(a.ang) === 'up';
   if (up) wpn();
   ctx.drawImage(img, x + ox, y + oy);
@@ -941,9 +1060,15 @@ function drawWorld() {
   ctx.drawImage(ground, cx, cy, W, H, 0, 0, W, H);
   const list = [];
   const vis = (x, y, w, h) => x - w / 2 - cx < W && x + w / 2 - cx > 0 && y - cy > 0 && y - h - cy < H;
+  const behind = mode === 'title' ? [] : [P, ...actors.filter((a) => !a.isNpc && !a.dead && a.state !== 'idle')];
   for (const p of world.props) {
     const img = art.prop[p.k];
-    if (vis(p.x, p.y, img.width, img.height)) list.push({ y: p.y, d: () => ctx.drawImage(img, Math.round(p.x - img.width / 2) - cx, p.y - img.height - cy + 1) });
+    if (!vis(p.x, p.y, img.width, img.height)) continue;
+    // anything tall fades when someone stands behind it
+    let hide = false;
+    if (img.height > 18) for (const o of behind) if (o.y < p.y && o.y > p.y - img.height + 2 && Math.abs(o.x - p.x) < img.width / 2 + 3) { hide = true; break; }
+    p.fade = clamp((p.fade ?? 1) + (hide ? -0.12 : 0.08), 0.3, 1);
+    list.push({ y: p.y, d: () => { if (p.fade < 1) ctx.globalAlpha = p.fade; ctx.drawImage(img, Math.round(p.x - img.width / 2) - cx, p.y - img.height - cy + 1); ctx.globalAlpha = 1; } });
   }
   if (!gatesOpen) for (const [gx, gy] of world.GATES) list.push({ y: py(gy), d: () => ctx.drawImage(art.prop.gate, gx * TS - cx, py(gy) - 29 - cy) });
   for (const th of things) {
@@ -1114,7 +1239,7 @@ function drawMenu() {
     if (id) {
       const it = ITEMS[id], rx = x + 146;
       drawText(ctx, it.name, rx, cy0, GOLD);
-      const stat = it.type === 'weapon' ? `DAMAGE ${it.dmg} · REACH ${it.reach}` : it.type === 'armor' ? `ARMOUR ${it.def}` : it.type === 'use' ? `HEALS ${it.heal}` : '';
+      const stat = it.type === 'weapon' ? `${(WCLASS[it.cls] || WCLASS.sword).label} · DAMAGE ${it.dmg} · REACH ${it.reach}` : it.type === 'armor' ? `ARMOUR ${it.def}` : it.type === 'use' ? `HEALS ${it.heal}` : '';
       if (stat) drawText(ctx, stat, rx, cy0 + 10, BONE);
       wrap(it.desc || '', 128).forEach((ln, i) => drawText(ctx, ln, rx, cy0 + 22 + i * 8, DIM));
       const act = it.type === 'weapon' || it.type === 'armor' ? '[SPACE] EQUIP' : it.type === 'use' ? '[SPACE] USE' : '';

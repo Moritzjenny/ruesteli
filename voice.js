@@ -1,80 +1,54 @@
-// Spoken dialogue. Every line is read aloud with the browser's speech synthesis, each
-// character with their own voice, pitch and pace. Where no speech engine exists, or if the
-// player prefers it, lines are "mumbled" instead: pitched blips that follow the text.
+// Voices. Nobody on the Grey Coast speaks a language you know: every line is babbled in a
+// synthesized fen-tongue, one vowel-shaped syllable per vowel of the written text, so each
+// sentence keeps its own rhythm and melody. Every character has their own throat.
 
-const synth = window.speechSynthesis || null;
-const MODES = synth ? ['speak', 'mumble', 'off'] : ['mumble', 'off'];
-let mode = localStorage.getItem('ruesteli-voice') || MODES[0];
-if (!MODES.includes(mode)) mode = MODES[0];
+import { syllable } from './audio.js';
 
-//            pitch  rate  sex  mumble Hz
+let on = localStorage.getItem('ruesteli-voice') !== 'off';
+
+//               base Hz  chars/s  wave        melody  rough  volume
 const CAST = {
-  Garrick: [0.7, 0.92, 'm', 150],
-  Brann: [0.55, 1.0, 'm', 120],
-  'Elder Osric': [0.95, 0.82, 'm', 170],
-  Hedda: [0.8, 1.05, 'f', 230],
-  Tobin: [0.85, 0.78, 'm', 140],
-  Mirna: [1.35, 0.8, 'f', 300],
-  'Crow sentry': [0.75, 1.1, 'm', 160],
-  Varga: [0.4, 0.9, 'm', 100],
-  'Sir Aldric': [0.05, 0.6, 'm', 60],
-  Halvard: [0.1, 0.55, 'm', 75],
-  Jorun: [1.0, 0.95, 'm', 180],
-  Villager: [1.2, 1.0, 'f', 260],
-  You: [1.0, 1.0, 'm', 200],
-  '': [0.9, 0.88, 'f', 0],          // the narrator
+  Garrick: [118, 40, 'sawtooth', 2.0, 0, 1],
+  Brann: [92, 42, 'sawtooth', 1.2, 0.25, 1.1],
+  'Elder Osric': [150, 32, 'triangle', 1.6, 0, 0.9],
+  Hedda: [205, 46, 'sawtooth', 2.2, 0, 1],
+  Tobin: [128, 28, 'triangle', 3.4, 0.1, 0.9],
+  Mirna: [262, 30, 'triangle', 4.2, 0, 0.85],
+  'Crow sentry': [140, 48, 'square', 1.8, 0.1, 0.8],
+  Varga: [80, 36, 'sawtooth', 1.5, 0.5, 1.2],
+  'Sir Aldric': [49, 15, 'sawtooth', 0.7, 1, 1.5],
+  Halvard: [62, 13, 'sawtooth', 0.9, 0.9, 1.3],
+  Jorun: [160, 40, 'triangle', 2.4, 0, 0.9],
+  Villager: [230, 42, 'triangle', 2.8, 0, 0.85],
+  You: [174, 44, 'triangle', 2.0, 0, 0.8],
 };
-const FEM = /female|samantha|karen|moira|fiona|tessa|victoria|zira|susan|kate|serena|martha|hazel/i;
-const MALE = /\bmale|daniel|alex|david|george|oliver|arthur|rishi|aaron|gordon|mark|james|tom|lee|ryan/i;
-// joke and robot voices that ship with some systems
-const NOVELTY = /fred|albert|bad news|bahh|bells|boing|bubbles|cellos|good news|jester|organ|superstar|trinoids|whisper|wobble|zarvox|junior|ralph|kathy|deranged|hysterical|pipe|princess|eddy|flo\b|grandma|grandpa|reed|rocko|sandy|shelley/i;
-
-let voices = [];
-function load() {
-  if (!synth) return;
-  const all = synth.getVoices().filter((v) => /^en/i.test(v.lang) && !NOVELTY.test(v.name));
-  // British voices first: they suit the fen better
-  voices = all.sort((a, b) => /GB/.test(b.lang) - /GB/.test(a.lang));
-}
-if (synth) { load(); synth.addEventListener?.('voiceschanged', load); }
-
-function pick(who, sex) {
-  if (!voices.length) return null;
-  const pool = voices.filter((v) => (sex === 'f' ? FEM.test(v.name) : !FEM.test(v.name) && MALE.test(v.name)));
-  const list = pool.length ? pool : voices;
-  let h = 0;
-  for (const ch of who) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-  return list[h % list.length];
-}
-
-// stage directions are shown, not spoken; shouting is spoken, not spelled out
-const clean = (s) => s.replace(/\([^)]*\)/g, ' ').replace(/\[[^\]]*\]/g, ' ').replace(/\*hic\*/gi, 'hic!').replace(/-(\s|$)/g, ', ')
-  .replace(/\b[A-Z][A-Z']+\b/g, (w) => w.toLowerCase()).replace(/\s+/g, ' ').trim();
-
+const NARRATOR = [0, 60];
+const VOWEL = { a: [820, 1250], e: [520, 1850], i: [310, 2250], o: [480, 880], u: [340, 760], y: [300, 2100] };
 const muted = () => localStorage.getItem('ruesteli-muted') === '1';
+let last = 0;
 
 export const voice = {
-  get mode() { return mode; },
-  get mumbling() { return mode === 'mumble' && !muted(); },
-  pitchOf: (who) => (CAST[who] || CAST.Villager)[3],
-  say(who, text) {
-    if (!synth) return;
-    synth.cancel();
-    if (mode !== 'speak' || muted()) return;
-    const line = clean(text);
-    if (!/[a-z0-9]/i.test(line)) return;
-    const [pitch, rate, sex] = CAST[who] || CAST.Villager;
-    const u = new SpeechSynthesisUtterance(line);
-    const v = pick(who, sex);
-    if (v) { u.voice = v; u.lang = v.lang; } else u.lang = 'en-GB';
-    u.pitch = pitch; u.rate = rate; u.volume = 1;
-    synth.speak(u);
+  get on() { return on; },
+  // how fast this character's words appear, in characters per second
+  rate: (who) => (CAST[who] || (who ? CAST.Villager : NARRATOR))[1],
+  // called as text is revealed: voices every vowel in text[from..to)
+  tick(who, text, from, to) {
+    if (!on || muted() || !who) return;
+    const c = CAST[who] || CAST.Villager, gap = 2.6 / c[1];
+    for (let i = Math.floor(from); i < Math.min(to, text.length); i++) {
+      const ch = text[i].toLowerCase(), vw = VOWEL[ch];
+      if (!vw) continue;
+      const now = performance.now() / 1000;
+      if (now - last < gap) continue;
+      last = now;
+      // melody: a stable wobble per letter and place, lifting into questions, sinking into full stops
+      let st = (((ch.charCodeAt(0) * 7 + i * 13) % 7) - 3) * c[3] * 0.5;
+      const rest = text.slice(i, i + 9), end = rest.search(/[.?!]/);
+      if (end >= 0) st += (rest[end] === '?' ? 1 : -1) * (9 - end) * 0.35 * c[3];
+      const loud = text[i] !== ch || /!/.test(rest) ? 1.3 : 1;
+      syllable({ f: c[0] * Math.pow(2, st / 12), vowel: vw, type: c[2], rough: c[4], v: 0.11 * c[5] * loud,
+        dur: Math.min(0.5, 3.4 / c[1]), slide: end >= 0 && rest[end] !== '?' ? -0.12 : 0.03 });
+    }
   },
-  hush() { synth?.cancel(); },
-  cycle() {
-    mode = MODES[(MODES.indexOf(mode) + 1) % MODES.length];
-    localStorage.setItem('ruesteli-voice', mode);
-    if (mode !== 'speak') synth?.cancel();
-    return mode;
-  },
+  toggle() { on = !on; localStorage.setItem('ruesteli-voice', on ? 'on' : 'off'); return on; },
 };

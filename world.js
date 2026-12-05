@@ -21,7 +21,19 @@ const setT = (x, y, t) => { if (inb(x, y)) tiles[idx(x, y)] = t; };
 const reserve = (x, y) => { if (inb(x, y)) reserved[idx(x, y)] = 1; };
 
 export const props = [];   // static scenery: { k, x, y }  (y = base line for sorting)
-export const lights = [];  // static lights: { x, y, r, cold?, night? }
+export const lights = [];
+// round obstacles (trunks, boulders): you slide around these instead of bumping into a whole tile
+export const rounds = new Map();   // tile index -> [{ x, y, r }]
+const ROUND = { pine0: 3.5, pine1: 3.5, oak: 4.5, dead: 3.5, rock: 4.5, bigrock: 7 };
+const round = (k, tx, ty, j) => {
+  const p = prop(k, tx, ty, { ...j, solid: false }), c = { x: p.x, y: p.y - 3, r: ROUND[k] };
+  const key = Math.floor(c.x / TS) + Math.floor(c.y / TS) * COLS;
+  if (!rounds.has(key)) rounds.set(key, []);
+  rounds.get(key).push(c);
+};
+export const roundsNear = (x, y) => { const out = [], tx = Math.floor(x / TS), ty = Math.floor(y / TS);
+  for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const l = rounds.get(tx + i + (ty + j) * COLS); if (l) out.push(...l); }
+  return out; };  // static lights: { x, y, r, cold?, night? }
 const prop = (k, tx, ty, o = {}) => {
   const p = { k, x: tx * TS + 8 + (o.dx || 0), y: ty * TS + 15 + (o.dy || 0), ...o };
   props.push(p);
@@ -176,23 +188,23 @@ for (let ty = 0; ty < ROWS; ty++) for (let tx = 0; tx < MW; tx++) {
   }
   if (reserved[idx(tx, ty)] || solidM[idx(tx, ty)]) continue;
   if (t === FOREST) {
-    if (r < 0.2) prop(r < 0.1 ? 'pine0' : 'pine1', tx, ty, j);
-    else if (r < 0.24) prop('oak', tx, ty, j);
-    else if (r < 0.26) prop('rock', tx, ty, j);
+    if (r < 0.2) round(r < 0.1 ? 'pine0' : 'pine1', tx, ty, j);
+    else if (r < 0.24) round('oak', tx, ty, j);
+    else if (r < 0.26) round('rock', tx, ty, j);
     else if (r < 0.33) props.push({ k: 'bush', x: tx * TS + 8 + j.dx, y: ty * TS + 13 });
   } else if (t === GRASS) {
-    if (r < 0.025) prop('oak', tx, ty, j);
-    else if (r < 0.045) prop('pine1', tx, ty, j);
-    else if (r < 0.06) prop(r < 0.05 ? 'bigrock' : 'rock', tx, ty, j);
+    if (r < 0.025) round('oak', tx, ty, j);
+    else if (r < 0.045) round('pine1', tx, ty, j);
+    else if (r < 0.06) round(r < 0.05 ? 'bigrock' : 'rock', tx, ty, j);
     else if (r < 0.09) props.push({ k: 'bush', x: tx * TS + 8 + j.dx, y: ty * TS + 13 });
   } else if (t === FEN) {
-    if (r < 0.05) prop('dead', tx, ty, j);
-    else if (r < 0.07) prop('rock', tx, ty, j);
+    if (r < 0.05) round('dead', tx, ty, j);
+    else if (r < 0.07) round('rock', tx, ty, j);
     else if (r < 0.2) props.push({ k: 'reeds', x: tx * TS + 8 + j.dx, y: ty * TS + 14 });
   } else if (t === BOG) {
-    if (r < 0.03) prop('dead', tx, ty, j);
+    if (r < 0.03) round('dead', tx, ty, j);
     else if (r < 0.22) props.push({ k: 'reeds', x: tx * TS + 8 + j.dx, y: ty * TS + 14 });
-  } else if (t === SAND && r < 0.04) prop('rock', tx, ty, j);
+  } else if (t === SAND && r < 0.04) round('rock', tx, ty, j);
 }
 
 export const herbs = [];
