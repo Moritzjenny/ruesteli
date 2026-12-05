@@ -71,37 +71,37 @@ const pen = (x, dy = 0) => (a, b, w, h, col) => { x.fillStyle = col; x.fillRect(
 
 // ---------------------------------------------------------------- people
 const CAPS = {
-  hair: ['............', '............', '...OOOOOO...', '..OnnnnnnO..', '..OnnnnnnO..'],
-  hood: ['............', '....OOOO....', '...OnnnnO...', '..OnnnnnnO..', '..OnnnnnnO..'],
-  helm: ['............', '....OOOO....', '...OmmmmO...', '..OmmmmmmO..', '..OMMMMMMO..'],
+  hair: ['....OOOO....', '...OnnnnO...', '...OnnnnO...'],
+  hood: ['....OOOO....', '...OnnnnO...', '..OnnnnnnO..'],
+  helm: ['....OOOO....', '...OmmmmO...', '...OMMMMO...'],
 };
 const FACE = {
-  down: ['..OnssssnO..', '..OskssksO..', '..OssssssO..', '...OssssO...'],
-  up: ['..OnnnnnnO..', '..OnnnnnnO..', '..OnnnnnnO..', '...OssssO...'],
-  side: ['..OnnsssO...', '..OnnsskO...', '..OnnsssO...', '...OsssO....'],
+  down: ['...OnssnO...', '...OksskO...', '....OssO....'],
+  up: ['...OnnnnO...', '...OnnnnO...', '....OnnO....'],
+  side: ['...OnnssO...', '...OnnskO...', '....OssO....'],
 };
 const BODY = {
-  down: ['..OtTttTtO..', '.OttttttttO.', '.OsOttttOsO.', '..OllllllO..'],
-  up: ['..OttttttO..', '.OttttttttO.', '.OsOttttOsO.', '..OllllllO..'],
-  side: ['...OtTttO...', '...OtttsO...', '...OttttO...', '...OllllO...'],
+  down: ['..OTttttTO..', '.OtOtTTtOtO.', '.OtOttttOtO.', '.OsObbBbOsO.', '...OttttO...'],
+  up: ['..OTttttTO..', '.OtOttttOtO.', '.OtOttttOtO.', '.OsObbbbOsO.', '...OttttO...'],
+  side: ['....OtTtO...', '....OtttO...', '....OtttO...', '....ObsbO...', '....OtttO...'],
 };
 const LEGS_FB = [
-  ['..OllOOllO..', '..OddOOddO..', '...OO..OO...'],
-  ['..OllOOddO..', '..OddO.OO...', '...OO.......'],
-  ['..OddOOllO..', '...OO.OddO..', '.......OO...'],
+  ['...OllllO...', '...OllllO...', '...OlOOlO...', '...OdOOdO...', '...OO..OO...'],
+  ['...OllllO...', '...OllllO...', '...OlOOdO...', '...OdO.OO...', '...OO.......'],
+  ['...OllllO...', '...OllllO...', '...OdOOlO...', '...OO.OdO...', '.......OO...'],
 ];
 const LEGS_SIDE = [
-  ['...OllllO...', '...OddddO...', '...OOOOOO...'],
-  ['..OllOOllO..', '.OddO..OddO.', '.OO......OO.'],
+  ['....OlllO...', '....OlllO...', '....OllO....', '....OddO....', '....OOOO....'],
+  ['....OlllO...', '...OllllO...', '..OllOOllO..', '..OdO..OdO..', '..OO....OO..'],
 ];
 const ROBE_FB = [
-  ['..OllllllO..', '..OllllllO..', '..OOOOOOOO..'],
-  ['..OllllllO..', '.OllllllllO.', '.OOOOOOOOOO.'],
-  ['..OllllllO..', '..OllllllO..', '..OOOOOOOO..'],
+  ['...OllllO...', '..OllllllO..', '..OllllllO..', '..OlllllTO..', '..OOOOOOOO..'],
+  ['...OllllO...', '..OllllllO..', '..OllllllO..', '.OTlllllllO.', '.OOOOOOOOOO.'],
+  ['...OllllO...', '..OllllllO..', '..OllllllO..', '..OTlllllO..', '..OOOOOOOO..'],
 ];
 const ROBE_SIDE = [
-  ['...OllllO...', '...OllllO...', '...OOOOOO...'],
-  ['...OllllO...', '..OllllllO..', '..OOOOOOOO..'],
+  ['....OlllO...', '...OllllO...', '...OllllO...', '...OllllO...', '...OOOOOO...'],
+  ['....OlllO...', '...OllllO...', '...OllllO...', '..OllllllO..', '..OOOOOOOO..'],
 ];
 
 export function human(L) {
@@ -109,11 +109,12 @@ export function human(L) {
   const pal = {
     O: INK, n: L.head === 'helm' ? (L.metal || '#8a8f98') : bare ? L.skin : L.hair, s: L.skin, k: L.eye || INK,
     t: L.tunic, T: L.trim || L.tunic, l: L.robe ? L.tunic : L.legs, d: L.boots || '#2e2420',
-    m: L.metal || '#8a8f98', M: '#5d626c',
+    m: L.metal || '#8a8f98', M: '#5d626c', b: L.belt || '#2a2018', B: L.buckle || '#8a7a4a',
   };
   const cap = CAPS[L.head === 'hood' ? 'hood' : L.head === 'helm' ? 'helm' : 'hair'];
   const fd = [...FACE.down], fs = [...FACE.side];
-  if (L.head === 'skull') { fd[1] = '..OkksskkO..'; fs[1] = '..OnnskkO...'; }
+  if (L.head === 'skull') { fd[2] = '....OkkO....'; fs[2] = '....OskO....'; }
+  if (L.head === 'helm') { fd[0] = '...OmssmO...'; fs[0] = '...OmmssO...'; }
   const mk = (f, b, legs) => legs.map((l) => sprite([...cap, ...f, ...b, ...l], pal));
   const right = mk(fs, BODY.side, L.robe ? ROBE_SIDE : LEGS_SIDE);
   return {
@@ -515,3 +516,46 @@ Object.assign(prop, {
 });
 for (const k of ['pine0', 'pine1', 'pine2', 'pine4', 'oak', 'oak1', 'dead', 'rock', 'log', 'stump']) prop[k + 'f'] = flipX(prop[k]);
 export const hen = both([0, 1].map((f) => sprite(f ? ['.....rw.', '....www.', '.wwwwwy.', 'wwwwww..', '.wwww...', '..o..o..'] : ['.....rw.', '....www.', '.wwwwwy.', 'wwwwww..', '.wwww...', '...oo...'], { w: '#b8b0a0', r: '#a8323a', y: '#c8a040', o: '#8a6a3a' })));
+
+// ================================================================ materials and workplaces
+Object.assign(icon, {
+  ore: sprite(['..ddd...', '.dDDod..', 'dDoDDDd.', 'dDDDoDd.', '.dDoDd..', '..ddd...'], { d: '#3a3a44', D: '#6a6a74', o: '#c8703a' }),
+  coal: sprite(['..kkk...', '.kKKkk..', 'kKkkKkk.', 'kkKkkKk.', '.kkkKk..', '..kkk...'], { k: '#15141a', K: '#3a3840' }),
+  wood: sprite(['......bb', '....bbBb', '..bbBBb.', 'bbBBbb..', 'bBbb....', 'bb......'], { b: '#3f2f26', B: '#8a6a4a' }),
+  bone: sprite(['ww....ww', 'www..ww.', '..www...', '..www...', '.ww..www', 'ww....ww'], { w: '#d8d0b8' }),
+  silk: sprite(['w..w..w.', '.w.w.w..', '..www...', 'wwwwwww.', '..www...', '.w.w.w..', 'w..w..w.'], { w: '#e0e0ea' }),
+  gland: sprite(['...g....', '..gGg...', '.gGGGg..', '.gGyGg..', '.gGGGg..', '..ggg...'], { g: '#3a5a2a', G: '#8fc850', y: '#e0f090' }),
+  tusk: sprite(['.....ww.', '....www.', '...www..', '..www...', '.ww.....', 'w.......'], { w: '#e8e0c8' }),
+  shell: sprite(['..rrrr..', '.rRRRRr.', 'rRrRRrRr', 'rRRRRRRr', '.rrrrrr.'], { r: '#6a3a34', R: '#b06a5a' }),
+  dust: sprite(['..c..c..', '.c.cc...', '..cCCc.c', '.cCwCc..', '..cCCc..', '.c.cc.c.'], { c: '#5fc8b0', C: '#8ff0d8', w: '#ffffff' }),
+  ingot: sprite(['..dddddd', '.dLLLLLd', 'dLLLLLd.', 'dDDDDDd.', 'dddddd..'], { d: '#3a3a44', D: '#6a6a74', L: '#9a9aa4' }),
+  steel: sprite(['..dddddd', '.dLLLLLd', 'dLLwLLd.', 'dDDDDDd.', 'dddddd..'], { d: '#2a3440', D: '#6a7a8a', L: '#b8c8d8', w: '#ffffff' }),
+  cured: sprite(['.bbbbbb.', 'bBBBBBBb', 'bBBbbBBb', 'bBBBBBBb', '.bbbbbb.'], { b: '#4a3020', B: '#9a6a44' }),
+  saltiron: sprite(['.gg..r..', 'gGGgrRr.', '.gGGGrr.', '..gGGg..', '.rrgGGg.', '.r..gg..'], { g: '#3a4a4a', G: '#6a8a84', r: '#8a4a2a', R: '#c8703a' }),
+});
+Object.assign(prop, {
+  ore: make(13, 9, (p) => { p(2, 2, 9, 6, '#4a4a54'); p(1, 4, 11, 4, '#4a4a54'); p(3, 2, 6, 1, '#7a7a84'); p(4, 4, 2, 1, '#c8703a'); p(8, 5, 2, 1, '#c8703a'); p(6, 3, 1, 1, '#e89050'); p(3, 6, 1, 1, '#c8703a'); p(9, 3, 1, 1, '#8a4a2a'); }),
+  deadfall: make(14, 8, (p) => { p(1, 5, 12, 2, '#3f2f26'); p(1, 5, 12, 1, '#7a5c44'); p(3, 2, 9, 2, '#4a382c'); p(3, 2, 9, 1, '#8a6a4a'); p(0, 5, 1, 2, '#a88a68'); p(12, 2, 1, 2, '#a88a68'); p(6, 0, 1, 2, '#3f2f26'); }),
+  rack: make(16, 15, (p) => { p(1, 1, 1, 13, '#3f2f26'); p(14, 1, 1, 13, '#3f2f26'); p(1, 1, 14, 1, '#6a5444'); p(1, 12, 14, 1, '#4a382c'); p(4, 3, 8, 8, '#8a6a4a'); p(5, 4, 6, 6, '#a8845c'); p(3, 2, 1, 1, '#c8c0a8'); p(12, 2, 1, 1, '#c8c0a8'); p(3, 11, 1, 1, '#c8c0a8'); p(12, 11, 1, 1, '#c8c0a8'); p(7, 6, 2, 2, '#8a6a4a'); }),
+});
+
+// ================================================================ indoors
+Object.assign(prop, {
+  iwall: make(16, 26, (p) => { p(0, 0, 16, 26, '#3a2c24'); p(0, 3, 16, 19, '#6a5c48'); p(0, 3, 16, 1, '#7a6c56'); p(0, 0, 16, 3, '#2a1e1a'); p(0, 22, 16, 4, '#2a1e1a'); p(7, 3, 2, 19, '#3a2c24'); p(1, 9, 2, 1, '#5a4c3c'); p(11, 15, 3, 1, '#5a4c3c'); p(12, 6, 1, 1, '#5a4c3c'); }, false),
+  iwallwin: make(16, 26, (p) => { p(0, 0, 16, 26, '#3a2c24'); p(0, 3, 16, 19, '#6a5c48'); p(0, 0, 16, 3, '#2a1e1a'); p(0, 22, 16, 4, '#2a1e1a'); p(4, 7, 8, 9, '#2a1e1a'); p(5, 8, 6, 7, '#26323e'); p(7, 8, 1, 7, '#2a1e1a'); p(5, 11, 6, 1, '#2a1e1a'); p(5, 8, 2, 2, '#3e5466'); }, false),
+  ibed: make(14, 28, (p) => { p(0, 0, 14, 28, '#3f2f26'); p(1, 1, 12, 3, '#5a4434'); p(1, 4, 12, 23, '#8a8272'); p(2, 5, 10, 6, '#c8c0a8'); p(3, 6, 8, 4, '#d8d0b8'); p(1, 12, 12, 15, '#5a3a34'); p(1, 12, 12, 2, '#7a4a40'); p(3, 17, 1, 1, '#7a4a40'); p(9, 21, 1, 1, '#7a4a40'); p(1, 25, 12, 2, '#4a2e2a'); }),
+  hearth: make(22, 24, (p) => { p(0, 2, 22, 22, '#55575e'); p(0, 0, 22, 3, '#7d7f86'); p(2, 4, 18, 1, '#44464d'); p(5, 10, 12, 14, '#141216'); p(4, 9, 14, 2, '#3a3c43'); p(1, 7, 3, 1, '#44464d'); p(18, 13, 3, 1, '#44464d'); p(2, 17, 2, 1, '#44464d'); p(9, 5, 4, 3, '#3a3c43'); }),
+  itable: make(20, 14, (p) => { p(0, 2, 20, 6, '#6a5040'); p(0, 2, 20, 1, '#8a6a54'); p(0, 7, 20, 1, '#3f2f26'); p(1, 8, 2, 5, '#3f2f26'); p(17, 8, 2, 5, '#3f2f26'); p(4, 0, 3, 3, '#8a7a5a'); p(5, 1, 1, 1, '#c8b890'); p(12, 1, 4, 2, '#b8b0a0'); p(13, 0, 2, 1, '#8a8272'); }),
+  ishelf: make(14, 24, (p) => { p(0, 0, 14, 24, '#3f2f26'); p(1, 1, 12, 6, '#1e1614'); p(1, 9, 12, 6, '#1e1614'); p(1, 17, 12, 6, '#1e1614'); p(2, 3, 2, 4, '#8a7a5a'); p(5, 4, 3, 3, '#5a8a4a'); p(9, 2, 2, 5, '#9fb7c4'); p(2, 11, 4, 4, '#b8b0a0'); p(8, 12, 3, 3, '#b8323a'); p(3, 19, 3, 4, '#6a5040'); p(8, 20, 4, 3, '#c8b890'); }),
+  istool: make(8, 8, (p) => { p(0, 1, 8, 3, '#6a5040'); p(0, 1, 8, 1, '#8a6a54'); p(1, 4, 1, 3, '#3f2f26'); p(6, 4, 1, 3, '#3f2f26'); }),
+  irack: make(16, 20, (p) => { p(0, 2, 1, 18, '#3f2f26'); p(15, 2, 1, 18, '#3f2f26'); p(0, 5, 16, 1, '#5a4434'); p(0, 15, 16, 1, '#5a4434'); p(3, 0, 1, 17, '#b8bec6'); p(2, 14, 3, 1, '#8a7a4a'); p(7, 1, 1, 18, '#6a5040'); p(6, 1, 3, 3, '#b8bec6'); p(11, 3, 1, 15, '#6a5040'); p(10, 2, 4, 4, '#8a8e96'); }),
+  iloom: make(16, 22, (p) => { p(0, 0, 2, 22, '#3f2f26'); p(14, 0, 2, 22, '#3f2f26'); p(0, 0, 16, 2, '#5a4434'); p(0, 16, 16, 2, '#5a4434'); for (let i = 3; i < 13; i += 2) p(i, 2, 1, 14, '#c8c0a8'); p(2, 9, 12, 5, '#6a3a40'); p(2, 11, 12, 1, '#8a5a50'); }),
+  ibottles: make(12, 8, (p) => { p(1, 3, 2, 5, '#3a5a4a'); p(1, 1, 1, 2, '#3a5a4a'); p(5, 4, 3, 4, '#5a4434'); p(6, 2, 1, 2, '#5a4434'); p(9, 5, 3, 2, '#3a5a4a'); }),
+  imat: make(16, 5, (p) => { p(0, 0, 16, 5, '#4a3a2c'); p(1, 1, 14, 3, '#6a5a40'); p(3, 2, 10, 1, '#4a3a2c'); }, false),
+  idried: make(14, 10, (p) => { p(0, 0, 14, 1, '#3f2f26'); p(2, 1, 2, 6, '#5c7a48'); p(6, 1, 2, 8, '#7a6a3a'); p(10, 1, 2, 5, '#6a4a5a'); p(3, 7, 1, 2, '#4a6038'); p(11, 6, 1, 2, '#5a3a4a'); }),
+});
+
+Object.assign(icon, {
+  bow: sprite(['..bb....', '.b..s...', 'b....s..', 'b.....s.', 'b....s..', '.b..s...', '..bb....'], { b: '#8a6a4a', s: '#c8c0a8' }),
+  arrow: sprite(['......ww', '.....sw.', '....s...', '...s....', 'f.s.....', 'ff......', '.f......'], { w: '#cfd6dc', s: '#8a6a4a', f: '#c8c0a8' }),
+});

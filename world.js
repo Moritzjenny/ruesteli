@@ -3,7 +3,7 @@
 import { canvas, hash, vnoise, rgb } from './art.js';
 
 export const TS = 16, COLS = 124, ROWS = 80, MW = 96;
-export const GRASS = 0, DIRT = 1, SAND = 2, SEA = 3, BOG = 4, DEEP = 5, FEN = 6, STONE = 7, PLANK = 8, VOID = 9, FOREST = 10, CRYPT = 11;
+export const GRASS = 0, DIRT = 1, SAND = 2, SEA = 3, BOG = 4, DEEP = 5, FEN = 6, STONE = 7, PLANK = 8, VOID = 9, FOREST = 10, CRYPT = 11, FLOOR = 12;
 
 const tiles = new Uint8Array(COLS * ROWS).fill(VOID);
 const solidM = new Uint8Array(COLS * ROWS);
@@ -115,9 +115,18 @@ prop('sign', 28, 55); prop('grave1', 11, 64);
 
 // ---------------------------------------------------------------- Mournstead
 const V = VILLAGE;
-for (let y = V.y0; y <= V.y1; y++) for (let x = V.x0; x <= V.x1; x++) {
+// a clipped rectangle with a yard behind the hall and a burial plot to the south
+const VB = [[40, 39, 46, 41], [37, 59, 43, 61]];
+export const inVillage = (x, y) => {
+  if (VB.some(([a, b, c, d]) => x >= a && x <= c && y >= b && y <= d)) return true;
+  if (x < V.x0 || x > V.x1 || y < V.y0 || y > V.y1) return false;
+  return Math.min(x - V.x0, V.x1 - x) + Math.min(y - V.y0, V.y1 - y) >= 3;
+};
+for (let y = V.y0 - 4; y <= V.y1 + 4; y++) for (let x = V.x0; x <= V.x1; x++) {
+  if (!inVillage(x, y)) continue;
   reserve(x, y);
-  const edge = x === V.x0 || x === V.x1 || y === V.y0 || y === V.y1;
+  let edge = false;
+  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (!inVillage(x + dx, y + dy)) edge = true;
   setT(x, y, !edge && (y === 49 || y === 50 || Math.hypot(x - 43, y - 51) < 3.4 + hash(x, y, 4)) ? DIRT : GRASS);
   if (!edge) continue;
   if (GATES.some(([gx, gy]) => gx === x && gy === y)) { setT(x, y, DIRT); setSolid(x, y, 1); continue; }
@@ -143,7 +152,7 @@ prop('anvil', 40, 47, { dy: -3 }); prop('well', 40, 53); prop('crate', 49, 47); 
 // ---------------------------------------------------------------- the witch, the crows
 clearing(60, 23, 4, GRASS);
 (() => { for (let y = 20; y < 22; y++) for (let x = 59; x < 62; x++) setSolid(x, y, 1); props.push({ k: 'hut', x: 60.5 * TS, y: 22 * TS - 2 }); lights.push({ x: 60.5 * TS + 11, y: 22 * TS - 13, r: 22, night: true, win: { x: 60.5 * TS + 8, y: 22 * TS - 16 } }); })();
-prop('cauldron', 58, 24, { dy: -8 });
+prop('cauldron', 58, 24, { dy: -8 }); prop('rack', 21, 63); PL.rack = [21, 63]; PL.cauldron = [56.4, 24.4]; PL.anvil = [40, 47];
 clearing(24, 15, 6, GRASS);
 for (let y = 13; y <= 18; y++) for (let x = 21; x <= 27; x++) if (Math.hypot(x - 24, y - 16) < 3.2) setT(x, y, DIRT);
 prop('tent', 20, 12); prop('tent', 28, 12); prop('tent', 20, 18); prop('crate', 27, 18); prop('crate', 21, 15, { dy: -5 });
@@ -177,6 +186,52 @@ for (const [x, y] of [[107, 33], [114, 33], [103, 41], [118, 37]]) {
   prop('brazier', x, y); lights.push({ x: x * TS + 8, y: y * TS + 4, r: 46, cold: true, flame: true });
 }
 
+// ---------------------------------------------------------------- behind the doors
+// Every house in Mournstead belongs to someone. The rooms sit out in the void, like the crypt.
+export const HOUSES = {};
+function house(id, name, owner, ox, oy, w, h, out, extras = []) {
+  const H = { id, name, owner, x0: ox, y0: oy, w, h, out, spots: {} };
+  HOUSES[id] = H;
+  for (let y = oy; y < oy + h; y++) for (let x = ox; x < ox + w; x++) {
+    const edge = x === ox || x === ox + w - 1 || y === oy || y === oy + h - 1;
+    setT(x, y, edge ? VOID : FLOOR); reserve(x, y);
+  }
+  const big = w > 9, L = (lx, ly) => [ox + lx, oy + ly];
+  for (let x = ox + 1; x < ox + w - 1; x++) props.push({ k: (x - ox) % 4 === 2 ? 'iwallwin' : 'iwall', x: x * TS + 8, y: (oy + 1) * TS });
+  const put = (k, lx, ly, o = {}) => prop(k, ox + lx, oy + ly, o);
+  const hx = big ? 5 : 4, dx = big ? 5 : 4;
+  put('ibed', 1, 2, { dy: -3 }); setSolid(ox + 1, oy + 1, 1);
+  put('hearth', hx, 1, { dy: -6 }); PL['hf_' + id] = L(hx, 1);
+  put('ishelf', big ? 8 : 6, 1, { dy: -2 });
+  put('itable', big ? 7 : 6, 4, { dx: big ? 8 : 0, dy: -2 }); if (big) setSolid(ox + 8, oy + 4, 1);
+  put('istool', big ? 6 : 5, 4, { solid: false, dy: -4, dx: 3 });
+  PL['hc_' + id] = L(big ? 10 : 1, big ? 5 : 4);
+  props.push({ k: 'imat', x: (ox + dx) * TS + 8, y: (oy + h - 2) * TS + 13 });
+  H.in = L(dx, h - 2);
+  H.spots = { bed: L(2, 1), bedAt: L(1, 1), hearth: L(hx, 2), table: L(big ? 6 : 5, 4), mid: L(big ? 4 : 3, 3) };
+  if (!big) { put('ibed', 7, 2, { dy: -3 }); setSolid(ox + 7, oy + 1, 1); H.spots.bed2 = L(6, 2); H.spots.bed2At = L(7, 1); }
+  for (const [k, lx, ly, o] of extras) put(k, lx, ly, o || {});
+}
+house('hall', 'The Elder\'s Hall', 'osric', 97, 62, 12, 8, [43, 45], [['barrel', 10, 1, { dy: -2 }], ['barrel', 10, 2, { dy: -2 }], ['banner', 3, 1, { solid: false, dy: -6 }], ['irack', 2, 6, { dy: -1 }], ['crate', 1, 5, { dy: -2 }]]);
+house('hedda', 'Hedda\'s House', 'hedda', 97, 46, 9, 7, [37, 46], [['irack', 3, 1, { dy: -2 }], ['anvil', 2, 4, { dy: -3 }], ['crate', 7, 5, { dy: -2 }]]);
+house('marta', 'Marta\'s House', 'marta', 106, 46, 9, 7, [48, 46], [['barrel', 3, 1, { dy: -2 }], ['barrel', 2, 5, { dy: -2 }], ['cauldron', 5, 2, { solid: false, dy: -12, dx: -8 }], ['idried', 5, 1, { solid: false, dy: -14 }]]);
+house('bera', 'Old Bera\'s House', 'bera', 115, 46, 9, 7, [37, 56], [['iloom', 3, 1, { dy: -2 }], ['hay', 7, 5, { dy: -2 }], ['coop', 2, 5, { dy: -2 }]]);
+house('tobin', 'The Gravedigger\'s House', 'tobin', 97, 54, 9, 7, [49, 56], [['ibottles', 3, 3, { solid: false }], ['ibottles', 2, 5, { solid: false, dx: 4 }], ['bones', 5, 5, { solid: false }], ['grave1', 3, 1, { dy: -2 }], ['barrel', 7, 5, { dy: -2 }]]);
+house('mirna', 'Mirna\'s Hut', 'mirna', 106, 54, 9, 7, [60, 22], [['idried', 3, 1, { solid: false, dy: -14 }], ['idried', 5, 1, { solid: false, dy: -14, dx: 4 }], ['skullpike', 3, 1, { dy: -2 }], ['shroom', 2, 5, { solid: false }], ['shroom', 6, 5, { solid: false }], ['cauldron', 5, 3, { dy: -4 }]]);
+const SP = (id, k) => [id, ...HOUSES[id].spots[k]];
+// daily routines: [from hour, where ('out' or a house), tile x, tile y, what, bed tile?]
+export const ROUTINES = {
+  osric: [[6, ...SP('hall', 'hearth'), 'stand'], [8, 'out', ...PL.osric, 'stand'], [12, ...SP('hall', 'table'), 'stand'], [14, 'out', ...PL.osric, 'stand'], [19, ...SP('hall', 'hearth'), 'stand'], [21, ...SP('hall', 'bed'), 'sleep', HOUSES.hall.spots.bedAt]],
+  hedda: [[5, 'out', ...PL.hedda, 'stand'], [12, ...SP('hedda', 'table'), 'stand'], [13, 'out', ...PL.hedda, 'stand'], [20, ...SP('hedda', 'hearth'), 'stand'], [22, ...SP('hedda', 'bed'), 'sleep', HOUSES.hedda.spots.bedAt]],
+  marta: [[6, 'out', 45, 48, 'stand'], [14, ...SP('marta', 'hearth'), 'stand'], [15, 'out', 45, 48, 'stand'], [20, ...SP('marta', 'table'), 'stand'], [22, ...SP('marta', 'bed'), 'sleep', HOUSES.marta.spots.bedAt]],
+  woman: [[7, 'out', 38, 52, 'walk'], [12, ...SP('marta', 'mid'), 'stand'], [13, 'out', 38, 52, 'walk'], [19, 'out', 42, 54, 'stand'], [21, ...SP('marta', 'bed2'), 'sleep', HOUSES.marta.spots.bed2At]],
+  bera: [[6, 'out', 37, 48, 'walk'], [12, ...SP('bera', 'table'), 'stand'], [14, 'out', 37, 48, 'walk'], [18, ...SP('bera', 'hearth'), 'stand'], [20, ...SP('bera', 'bed'), 'sleep', HOUSES.bera.spots.bedAt]],
+  wat: [[2, ...SP('bera', 'bed2'), 'sleep', HOUSES.bera.spots.bed2At], [9, 'out', 36, 49, 'walk'], [13, ...SP('bera', 'mid'), 'stand'], [14, 'out', 36, 49, 'walk'], [21, 'out', 34, 51, 'stand']],
+  tobin: [[2, ...SP('tobin', 'bed'), 'sleep', HOUSES.tobin.spots.bedAt], [10, 'out', ...PL.tobin, 'stand'], [14, ...SP('tobin', 'table'), 'stand'], [15, 'out', ...PL.tobin, 'stand']],
+  mirna: [[5, 'out', ...PL.mirna, 'stand'], [13, ...SP('mirna', 'hearth'), 'stand'], [14, 'out', ...PL.mirna, 'stand'], [22, ...SP('mirna', 'bed'), 'sleep', HOUSES.mirna.spots.bedAt]],
+};
+const houseAt = (px, py) => { for (const id in HOUSES) { const H = HOUSES[id]; if (px >= H.x0 * TS && px < (H.x0 + H.w) * TS && py >= H.y0 * TS && py < (H.y0 + H.h) * TS) return H; } return null; };
+
 // ---------------------------------------------------------------- Mournstead, lived in
 const deco = (k, tx, ty, o = {}) => { props.push({ k, x: tx * TS + 8 + (o.dx || 0), y: ty * TS + 15 + (o.dy || 0) }); reserve(Math.floor(tx), Math.floor(ty)); };
 prop('stall', 45, 47, { dx: 8 }); setSolid(46, 47, 1); prop('barrel', 44, 47, { dy: -2 }); prop('barrel', 47, 47, { dx: 3 }); prop('barrel', 47, 46, { dx: -3, dy: 2 });
@@ -186,6 +241,8 @@ deco('banner', 35, 48, { dx: 5 }); deco('banner', 35, 51, { dx: 5 }); deco('bann
 deco('laundry', 39, 45, { dx: 8, dy: -4 }); deco('laundry', 46, 45, { dx: -6, dy: -2 }); deco('log', 46, 52); deco('stump', 41, 52, { dx: 6 });
 prop('barrel', 35, 43, { dx: 2 }); prop('crate', 51, 43); prop('barrel', 50, 43, { dy: 3 }); prop('crate', 35, 57); prop('barrel', 42, 46, { dx: -6, dy: -6 });
 for (const [tx, ty] of [[42, 48], [47, 52], [38, 49]]) { props.push({ k: 'torch', x: tx * TS + 8, y: ty * TS + 6 }); lights.push({ x: tx * TS + 8, y: ty * TS - 8, r: 34 }); }
+prop('hay', 42, 40, { dy: -2 }); prop('barrel', 45, 40, { dy: -2 }); prop('coop', 44, 40, { dy: -2 });
+prop('grave0', 39, 60); prop('grave1', 41, 60); deco('bones', 40, 60);
 export const HENS = [[49, 56], [48, 57], [50, 55], [37, 56]];
 export const WALKS = {
   bera: [[37, 48], [40, 51], [44, 51], [46, 49], [41, 48]],
@@ -296,6 +353,20 @@ for (let ty = 3; ty < ROWS - 3; ty++) for (let tx = 8; tx < MW - 3; tx++) {
   if ((t === GRASS || t === FOREST || t === FEN) && !reserved[idx(tx, ty)] && !solidM[idx(tx, ty)] && hash(tx, ty, 55) < 0.012) herbs.push([tx, ty]);
 }
 
+// things to gather: bog iron in the fen and on the reef, deadfall in the woods
+export const ores = [], woods = [];
+for (let ty = 3; ty < ROWS - 3; ty++) for (let tx = 8; tx < MW - 3; tx++) {
+  const t = tileAt(tx, ty);
+  if (reserved[idx(tx, ty)] || solidM[idx(tx, ty)] || herbs.some(([x, y]) => x === tx && y === ty)) continue;
+  const onRock = tx >= ROCK.x0 && ty <= ROCK.y1;
+  if ((t === FEN && hash(tx, ty, 77) < 0.07) || (onRock && (t === SAND || t === GRASS) && hash(tx, ty, 77) < 0.12) || (t === GRASS && hash(tx, ty, 77) < 0.006)) ores.push([tx, ty]);
+  else if (t === FOREST && hash(tx, ty, 78) < 0.014) woods.push([tx, ty]);
+}
+for (let ty = ROCK.y0; ty <= ROCK.y1; ty++) for (let tx = ROCK.x0; tx <= ROCK.x1; tx++) {
+  const t = tileAt(tx, ty);
+  if ((t === SAND || t === GRASS) && !solidM[idx(tx, ty)] && hash(tx, ty, 77) < 0.09) ores.push([tx, ty]);
+}
+
 // [kind, tx, ty, id?]  -- ids mark unique foes that stay dead
 export const spawns = [
   ['wolf', 25, 41], ['wolf', 28, 39], ['wolf', 13, 46], ['wolf', 40, 30], ['wolf', 42, 32], ['wolf', 38, 28],
@@ -327,6 +398,8 @@ export const spawns = [
 ];
 
 export function zoneOf(px, py = 0) {
+  const H = px >= MW * TS ? houseAt(px, py) : null;
+  if (H) return { id: 'h_' + H.id, house: H, x: H.x0 * TS, y: H.y0 * TS - 10, w: H.w * TS, h: H.h * TS + 10 };
   if (px >= ROCK.x0 * TS && py < (ROCK.y1 + 1) * TS) return { id: 'rock', x: ROCK.x0 * TS, y: ROCK.y0 * TS, w: (ROCK.x1 - ROCK.x0 + 1) * TS, h: (ROCK.y1 - ROCK.y0 + 1) * TS };
   return px >= CR.x0 * TS
     ? { id: 'crypt', x: CR.x0 * TS, y: CR.y0 * TS, w: (CR.x1 - CR.x0 + 1) * TS, h: (CR.y1 - CR.y0 + 1) * TS }
@@ -334,9 +407,11 @@ export function zoneOf(px, py = 0) {
 }
 export function regionAt(px, py) {
   const tx = px / TS, ty = py / TS;
+  const H = px >= MW * TS ? houseAt(px, py) : null;
+  if (H) return 'h_' + H.id;
   if (px >= ROCK.x0 * TS && py < (ROCK.y1 + 1) * TS) return 'rock';
   if (px >= CR.x0 * TS) return 'crypt';
-  if (tx > V.x0 && tx < V.x1 + 1 && ty > V.y0 && ty < V.y1 + 1) return 'village';
+  if (inVillage(Math.floor(tx), Math.floor(ty))) return 'village';
   if (Math.hypot(tx - CX, ty - CY) < 9.5) return 'chapel';
   if (Math.hypot(tx - 24, ty - 15) < 8) return 'roost';
   const t = tileAt(Math.floor(tx), Math.floor(ty));
@@ -357,10 +432,10 @@ export function buildGround() {
     [SAND]: ['#857a62', '#7a705a', '#91866c', '#6e6452'], [SEA]: ['#1f3644', '#1b303d', '#25404f', '#182a36'],
     [BOG]: ['#35453a', '#2f3e36', '#42543f', '#283530'], [DEEP]: ['#1c2a2e', '#18252a', '#223236', '#152024'],
     [PLANK]: ['#35453a', '#2f3e36', '#42543f', '#283530'], [STONE]: ['#55575e', '#4d4f56', '#606269', '#44464d'],
-    [CRYPT]: ['#3a3b44', '#34353e', '#42434c', '#2c2d35'], [VOID]: ['#07060a', '#07060a', '#07060a', '#07060a'],
+    [CRYPT]: ['#3a3b44', '#34353e', '#42434c', '#2c2d35'], [FLOOR]: ['#5a4838', '#524234', '#62503e', '#483a2e'], [VOID]: ['#07060a', '#07060a', '#07060a', '#07060a'],
   };
   for (const k in PALS) PALS[k] = PALS[k].map(rgb);
-  const natural = (t) => t !== STONE && t !== PLANK && t !== VOID && t !== CRYPT;
+  const natural = (t) => t !== STONE && t !== PLANK && t !== VOID && t !== CRYPT && t !== FLOOR;
   for (let py = 0; py < WH; py++) for (let px = 0; px < WW; px++) {
     let t = tileAt(px >> 4, py >> 4);
     if (natural(t)) {
@@ -411,6 +486,10 @@ export function buildGround() {
         p(bx + o, by + k * 4, 16, 3, k % 2 ? '#5a4634' : '#64503c'); p(bx + o, by + k * 4 + 3, 16, 1, '#2a201c');
         p(bx + o + 1, by + k * 4, 1, 1, '#8a7860'); p(bx + o + 14, by + k * 4 + 1, 1, 1, '#2a201c');
       }
+    } else if (t === FLOOR) {
+      const dk = '#33261e';
+      p(bx, by + 5, 16, 1, dk); p(bx, by + 11, 16, 1, dk); p(bx + (ty % 2 ? 4 : 11), by, 1, 5, dk); p(bx + (tx % 2 ? 9 : 2), by + 6, 1, 5, dk); p(bx + 13, by + 12, 1, 4, dk);
+      if (h1 < 0.25) p(a, b, 2, 1, '#8a7a4a'); if (h2 > 0.85) p(a, b, 3, 1, '#6e5a44');
     } else if (t === STONE || t === CRYPT) {
       const dk = t === STONE ? '#3a3c43' : '#24252c';
       p(bx, by, 16, 1, dk); p(bx, by + 8, 16, 1, dk); p(bx + 4, by, 1, 8, dk); p(bx + 12, by + 8, 1, 8, dk);

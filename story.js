@@ -568,3 +568,119 @@ Object.assign(NPCS, {
         then: (G, A) => { A.learn('lightkeeper', 0); A.xp(100); } },
     ] },
 });
+
+// ================================================================ materials and trades
+Object.assign(ITEMS, {
+  ore: { name: 'Bog iron ore', icon: 'ore', type: 'mat', desc: 'Rusty lumps out of the fen and the reef. Two, and charcoal, make a bar.' },
+  coal: { name: 'Charcoal', icon: 'coal', type: 'mat', desc: 'Hedda burns it herself and sells it by the scoop.' },
+  wood: { name: 'Seasoned ash', icon: 'wood', type: 'mat', desc: 'Deadfall from the Wolfwood, dry enough to haft a blade.' },
+  bone: { name: 'Old bone', icon: 'bone', type: 'mat', desc: 'From things that should have stayed buried. Hard as horn.' },
+  silk: { name: 'Spider silk', icon: 'silk', type: 'mat', desc: 'Stronger than gut, and it never rots.' },
+  gland: { name: 'Toad gland', icon: 'gland', type: 'mat', desc: 'Do not squeeze it.' },
+  tusk: { name: 'Boar tusk', icon: 'tusk', type: 'mat', desc: 'Curved, yellow, and sharper than most village steel.' },
+  hide: { name: 'Boar hide', icon: 'pelt', type: 'mat', desc: 'Thick as a thumb. Needs curing.' },
+  shell: { name: 'Crab shell', icon: 'shell', type: 'mat', desc: 'Plate from a reef crab. You have seen what bounces off it.' },
+  dust: { name: 'Corpse-light ash', icon: 'dust', type: 'mat', desc: 'What a corpse-light leaves. It is still faintly cold.' },
+  saltiron: { name: 'Drowned iron', icon: 'saltiron', type: 'mat', desc: 'Ship\'s fittings, years under. The sea has done something to it that a forge cannot.' },
+  ingot: { name: 'Fen-iron bar', icon: 'ingot', type: 'mat', desc: 'Smelted at the anvil. The start of anything worth carrying.' },
+  steel: { name: 'Grey steel bar', icon: 'steel', type: 'mat', desc: 'Fen iron folded with drowned iron. Nobody sells this.' },
+  cured: { name: 'Cured leather', icon: 'cured', type: 'mat', desc: 'Scraped, stretched and smoked on the rack.' },
+  // made at the anvil; nobody sells these
+  falchion: { name: 'Fen-iron falchion', icon: 'weapon', type: 'weapon', cls: 'sword', dmg: 21, reach: 22, made: true, desc: 'Your own first blade. Ugly, and better than anything on Hedda\'s wall.' },
+  fang: { name: 'Tusk-hilt fang', icon: 'weapon', type: 'weapon', cls: 'dagger', dmg: 13, reach: 14, made: true, desc: 'A short blade on a boar-tusk grip. Made for someone\'s back.' },
+  tuskspear: { name: 'Tusk spear', icon: 'weapon', type: 'weapon', cls: 'spear', dmg: 18, reach: 35, made: true, desc: 'Ash, iron, and two tusks lashed below the point so it cannot go too deep.' },
+  bonemace: { name: 'Bone-studded mace', icon: 'weapon', type: 'weapon', cls: 'blunt', dmg: 15, reach: 19, made: true, desc: 'The dead helped make it. It dazes whatever it lands on.' },
+  longsword: { name: 'Grey steel longsword', icon: 'weapon', type: 'weapon', cls: 'sword', dmg: 28, reach: 25, made: true, desc: 'Folded steel, leather grip. It rings when it leaves the scabbard.' },
+  bearded: { name: 'Bearded axe', icon: 'weapon', type: 'weapon', cls: 'axe', dmg: 33, reach: 22, made: true, desc: 'A long beard on the blade to hook a shield down. Hedda looked at it twice.' },
+  reefpike: { name: 'Reef pike', icon: 'weapon', type: 'weapon', cls: 'spear', dmg: 26, reach: 37, made: true, desc: 'Grey steel point, crab-shell langets. Nothing bites through the shaft.' },
+  needle: { name: 'Widow\'s needle', icon: 'weapon', type: 'weapon', cls: 'dagger', dmg: 19, reach: 15, made: true, desc: 'Silk-wrapped, quenched in toad gall. From behind it is the end of the argument.' },
+  gravehammer: { name: 'Grave hammer', icon: 'weapon', type: 'weapon', cls: 'blunt', dmg: 24, reach: 20, made: true, desc: 'A steel head packed with bone. Knights fall down when it speaks.' },
+  ghostblade: { name: 'Corpse-light blade', icon: 'weapon', type: 'weapon', cls: 'sword', dmg: 35, reach: 26, cold: true, made: true, desc: 'Quenched in cold ash. It glows a little when the dead are near. Aldric\'s sword is its lesser.' },
+  blackaxe: { name: 'The Black Answer', icon: 'weapon', type: 'weapon', cls: 'axe', dmg: 40, reach: 23, made: true, desc: 'Hedda made the Argument. You made what ends it.' },
+  tidelance: { name: 'Tide-lance', icon: 'weapon', type: 'weapon', cls: 'spear', dmg: 32, reach: 38, made: true, desc: 'Steel and drowned iron, shell-armoured to the grip. The sea\'s own spear.' },
+  // made on the rack
+  wolfcoat: { name: 'Wolfhide coat', icon: 'armor', type: 'armor', def: 4, look: 'leather', made: true, desc: 'Cured hide with the fur left on. Warmer and tougher than a bought jerkin.' },
+  brigandine: { name: 'Boarhide brigandine', icon: 'armor', type: 'armor', def: 8, look: 'leather', made: true, desc: 'Boar leather riveted over iron plates. It turns more than mail does.' },
+  shellmail: { name: 'Shellmail', icon: 'armor', type: 'armor', def: 11, look: 'chain', made: true, desc: 'Crab plate on steel rings. You have become hard to open.' },
+  // brewed
+  poultice: { name: 'Root poultice', icon: 'herb', type: 'use', heal: 60, made: true, desc: 'Three roots boiled down to one that works.' },
+  elixir: { name: 'Black elixir', icon: 'potion', type: 'use', heal: 130, made: true, desc: 'Thick, cold, and it mends nearly anything.' },
+  oil: { name: 'Gall oil', icon: 'potion', type: 'use', buff: 'oil', made: true, desc: 'Wipe it down the edge. For a while your weapon bites a third deeper.' },
+  barktonic: { name: 'Ironbark tonic', icon: 'potion', type: 'use', buff: 'bark', made: true, desc: 'Your skin goes hard and grey for a while. Armour +4.' },
+});
+Object.assign(ITEMS, {
+  arrow: { name: 'Arrows', icon: 'arrow', type: 'ammo', desc: 'Ash shafts, goose fletching. A bow is a stick without them.' },
+  bolt: { name: 'Bolts', icon: 'arrow', type: 'ammo', desc: 'Short, heavy, iron-headed. For a crossbow.' },
+  huntbow: { name: 'Hunting bow', icon: 'bow', type: 'weapon', cls: 'bow', dmg: 10, reach: 15, desc: 'Garrick\'s spare. Quick to draw. A foe that has not seen you takes the arrow far worse.' },
+  crossbow: { name: 'Guard\'s crossbow', icon: 'bow', type: 'weapon', cls: 'xbow', dmg: 24, reach: 15, desc: 'Slow to span, and the bolt goes through a raised guard as if it were not there.' },
+  hornbow: { name: 'Horn bow', icon: 'bow', type: 'weapon', cls: 'bow', dmg: 17, reach: 15, made: true, desc: 'Ash backed with boar tusk and strung with spider silk. It outshoots anything Garrick owns.' },
+  warbow: { name: 'Bone-backed warbow', icon: 'bow', type: 'weapon', cls: 'bow', dmg: 25, reach: 15, made: true, desc: 'It takes a grown back to draw. The dead helped make it and do not like facing it.' },
+  arbalest: { name: 'Grey steel arbalest', icon: 'bow', type: 'weapon', cls: 'xbow', dmg: 40, reach: 15, made: true, desc: 'A steel prod on an ash tiller. One bolt, and the matter is usually closed.' },
+});
+export const BUFFS = { oil: { name: 'GALL OIL', dur: 100 }, bark: { name: 'IRONBARK', dur: 100 } };
+export const TRADES = {
+  smith: { name: 'SMITHING', place: 'THE ANVIL', verb: 'FORGE', who: 'Hedda the smith' },
+  tanner: { name: 'TANNING', place: 'THE DRYING RACK', verb: 'MAKE', who: 'Garrick, on the shore' },
+  alch: { name: 'ALCHEMY', place: 'THE CAULDRON', verb: 'BREW', who: 'Mirna, in the Wolfwood' },
+};
+export const RANKS = ['', 'APPRENTICE', 'JOURNEYMAN', 'MASTER'];
+export const RANK_AT = [0, 0, 6, 16];
+// [trade, rank needed, makes, how many, materials, skill gained]
+export const RECIPES = [
+  ['smith', 1, 'ingot', 1, { ore: 2, coal: 1 }, 1],
+  ['smith', 1, 'falchion', 1, { ingot: 3, wood: 1, pelt: 1 }, 3],
+  ['smith', 1, 'fang', 1, { ingot: 1, tusk: 1 }, 2],
+  ['smith', 1, 'tuskspear', 1, { ingot: 1, wood: 2, tusk: 2 }, 3],
+  ['smith', 1, 'bonemace', 1, { ingot: 1, wood: 2, bone: 3 }, 3],
+  ['smith', 1, 'arrow', 12, { ingot: 1, wood: 1 }, 1],
+  ['smith', 1, 'bolt', 10, { ingot: 1, wood: 1 }, 1],
+  ['smith', 2, 'arbalest', 1, { steel: 2, wood: 2, silk: 2 }, 4],
+  ['smith', 2, 'steel', 1, { ingot: 2, coal: 1, saltiron: 1 }, 2],
+  ['smith', 2, 'longsword', 1, { steel: 3, wood: 1, cured: 1 }, 4],
+  ['smith', 2, 'bearded', 1, { steel: 3, wood: 2, cured: 1 }, 4],
+  ['smith', 2, 'reefpike', 1, { steel: 2, wood: 2, shell: 2 }, 4],
+  ['smith', 2, 'needle', 1, { steel: 1, silk: 3, gland: 1 }, 4],
+  ['smith', 2, 'gravehammer', 1, { steel: 2, wood: 1, bone: 4 }, 4],
+  ['smith', 3, 'ghostblade', 1, { steel: 4, dust: 5, bone: 3 }, 5],
+  ['smith', 3, 'blackaxe', 1, { steel: 5, wood: 2, tusk: 3, cured: 2 }, 5],
+  ['smith', 3, 'tidelance', 1, { steel: 4, wood: 2, shell: 4, saltiron: 2 }, 5],
+  ['tanner', 1, 'cured', 1, { pelt: 2 }, 2],
+  ['tanner', 1, 'cured', 2, { hide: 1 }, 2, 'From boar hide'],
+  ['tanner', 1, 'wolfcoat', 1, { cured: 2, pelt: 2 }, 3],
+  ['tanner', 1, 'hornbow', 1, { wood: 2, tusk: 2, silk: 1 }, 3],
+  ['tanner', 2, 'warbow', 1, { wood: 3, cured: 2, silk: 3, bone: 3 }, 5],
+  ['tanner', 2, 'brigandine', 1, { cured: 4, ingot: 2, tusk: 2 }, 6],
+  ['tanner', 3, 'shellmail', 1, { cured: 4, shell: 6, steel: 2 }, 6],
+  ['alch', 1, 'poultice', 1, { herb: 3 }, 2],
+  ['alch', 1, 'draught', 1, { herb: 2, gland: 1 }, 2],
+  ['alch', 2, 'oil', 1, { gland: 1, silk: 1 }, 3],
+  ['alch', 2, 'elixir', 1, { herb: 2, gland: 1, dust: 1 }, 4],
+  ['alch', 3, 'barktonic', 1, { herb: 2, shell: 2, bone: 1 }, 4],
+];
+function trade(t, cost, who, line) {
+  return { id: 'trade_' + t, label: `Teach me your trade. (${TRADES[t].name[0] + TRADES[t].name.slice(1).toLowerCase()}, ${cost} gold)`, cond: (G) => !G.p.craft[t],
+    say: (G) => (G.inv.gold >= cost ? [[who, line]] : [[who, 'A trade is worth more than you are carrying. Come back with coin.']]),
+    then: (G, A) => { if (G.inv.gold >= cost) { A.take('gold', cost); A.trade(t); } } };
+}
+function station(t, label, who, line) {
+  return { id: 'work_' + t, label, cond: (G) => G.p.craft[t], end: true, say: [[who, line]], then: (G, A) => A.craft(t) };
+}
+function stock(item, price, who, n = 3) {
+  return { id: 'stock_' + item, label: `Buy: ${ITEMS[item].name} x${n} (${price} gold)`,
+    say: (G) => (G.inv.gold >= price ? [[who, 'There. Keep it dry.']] : [[who, 'Come back when your purse is heavier.']]),
+    then: (G, A) => { if (G.inv.gold >= price) { A.take('gold', price); A.give(item, n); } } };
+}
+NPCS.garrick.topics.push(
+  trade('tanner', 25, 'Garrick', 'Scrape it, stretch it, smoke it. Two wolf pelts make one good piece; a boar hide makes two. Sew it tight and it will stop teeth a bought jerkin will not.'),
+  station('tanner', 'Let me use your drying rack.', 'Garrick', 'Go on. Scrape away from yourself.'),
+  sell('huntbow', 40, 'Garrick'), stock('arrow', 10, 'Garrick', 10),
+);
+NPCS.hedda.topics.unshift(
+      trade('smith', 25, 'Hedda', 'Then stop looking at the blades and look at the fire. Bog iron comes out of the fen in rusty lumps; two lumps and a scoop of charcoal make one bar. Ruin a few. Everyone does.'),
+      station('smith', 'Let me work at your anvil.', 'Hedda', 'Mind the tongs. They are older than you.'),
+      stock('coal', 12, 'Hedda'), stock('bolt', 14, 'Hedda', 8), sell('crossbow', 130, 'Hedda'),
+);
+NPCS.mirna.topics.unshift(
+      trade('alch', 25, 'Mirna', 'Roots mend. Glands burn. The pale ash the corpse-lights leave will do either, depending on what you boil it with. Stir sunwise, and do not taste as you go.'),
+      station('alch', 'May I use your cauldron?', 'Mirna', 'Use it. Do not look into it.'),
+);

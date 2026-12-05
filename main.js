@@ -6,7 +6,7 @@ import { voice } from './voice.js';
 import { drawText, textWidth, wrap } from './font.js';
 import * as art from './art.js';
 import * as world from './world.js';
-import { ITEMS, PERKS, QUESTS, NPCS, STATUE_TEXT, BRAZIER_ORDER } from './story.js';
+import { ITEMS, PERKS, QUESTS, NPCS, STATUE_TEXT, BRAZIER_ORDER, TRADES, RECIPES, RANKS, RANK_AT, BUFFS } from './story.js';
 
 const W = 320, H = 180, TS = 16;
 const IS_TOUCH = matchMedia('(pointer: coarse)').matches;
@@ -53,8 +53,8 @@ const MON = {
   cutthroat: { name: 'Cutthroat', look: 'cutthroat', hp: 50, dmg: 13, spd: 62, range: 19, wind: 0.32, rec: 0.45, aggro: 98, xp: 26, blade: 8, combo: 2, dodge: 0.5, moves: [['dash', 36, 100, 2], ['swing', 0, 19, 2]] },
   poacher: { name: 'Poacher', look: 'poacher', hp: 36, dmg: 12, spd: 48, keep: 74, wind: 0.75, rec: 0.9, aggro: 136, xp: 24, style: 'ranged', moves: [['shot', 36, 128, 2], ['volley', 36, 110, 1]] },
   varga: { name: 'Varga, the Crow', look: 'varga', hp: 230, dmg: 19, spd: 58, range: 23, wind: 0.34, rec: 0.5, aggro: 120, xp: 110, blade: 13, boss: true, team: 'bandit', guard: 3, combo: 3, dodge: 0.5, moves: [['dash', 56, 112, 2], ['swing', 0, 23, 4], ['spin', 0, 26, 1]] },
-  drowned: { name: 'Drowned', look: 'drowned', hp: 84, dmg: 19, spd: 30, range: 21, wind: 0.66, rec: 0.9, aggro: 80, xp: 22, blade: 0, blood: '#3f6a55', tough: true, lurch: 175, moves: [['lurch', 34, 74, 2], ['swing', 0, 21, 2]] },
-  ghoul: { name: 'Ghoul', look: 'ghoul', hp: 60, dmg: 16, spd: 66, range: 19, wind: 0.3, rec: 0.5, aggro: 124, xp: 28, combo: 2, dodge: 0.3, blood: '#5a2a2c', moves: [['leap', 40, 104, 2], ['swing', 0, 19, 2]] },
+  drowned: { name: 'Drowned', look: 'drowned', hp: 84, dmg: 19, spd: 30, range: 21, wind: 0.66, rec: 0.9, aggro: 80, xp: 22, blade: 0, blood: '#3f6a55', tough: true, pool: 'poison', moves: [['grab', 0, 22, 3], ['slam', 14, 46, 2], ['spit', 48, 104, 1.2]] },
+  ghoul: { name: 'Ghoul', look: 'ghoul', hp: 60, dmg: 16, spd: 66, range: 19, wind: 0.3, rec: 0.5, aggro: 124, xp: 28, combo: 2, dodge: 0.3, blood: '#5a2a2c', moves: [['grab', 0, 21, 2], ['swing', 0, 19, 3], ['leap', 56, 104, 0.8]] },
   skeleton: { name: 'Risen', look: 'skeleton', hp: 52, dmg: 15, spd: 50, range: 21, wind: 0.4, rec: 0.7, aggro: 110, xp: 24, blade: 11, blood: '#cfc8b4', combo: 3 },
   bonebow: { name: 'Risen archer', look: 'bonebow', hp: 36, dmg: 12, spd: 42, keep: 78, wind: 0.8, rec: 1.0, aggro: 140, xp: 26, blood: '#cfc8b4', style: 'ranged', moves: [['volley', 36, 132, 1], ['shot', 36, 132, 2]] },
   knight: { name: 'Sworn knight', look: 'knight', hp: 120, dmg: 20, spd: 36, range: 23, wind: 0.5, rec: 0.7, aggro: 104, xp: 46, blade: 13, guard: 4, tough: true, combo: 2, blood: '#cfc8b4', moves: [['swing', 0, 22, 3], ['spin', 0, 27, 1]] },
@@ -70,7 +70,7 @@ const MON = {
 };
 for (const k in MON) { const d = MON[k]; d.team ??= 'mon'; d.blood ??= RED; d.style ??= 'melee'; d.range ??= 18; d.moves ??= [['swing', 0, d.range * 0.9, 1]]; }
 // how long each attack is telegraphed, relative to the creature's own wind-up
-const WK = { swing: 1, lunge: 1, lurch: 1.25, dash: 1.1, shot: 1, volley: 1.4, toll: 1.5, slam: 1.6, charge: 1.7, spit: 1, orb: 1.2, leap: 1.1, spin: 1.5, hook: 1.2, summon: 1.6, blink: 0.6 };
+const WK = { grab: 1.35, swing: 1, lunge: 1, lurch: 1.25, dash: 1.1, shot: 1, volley: 1.4, toll: 1.5, slam: 1.6, charge: 1.7, spit: 1, orb: 1.2, leap: 1.1, spin: 1.5, hook: 1.2, summon: 1.6, blink: 0.6 };
 // rushing attacks: [duration, speed (0 = the creature's own), damage multiplier, hit radius]
 const RUSH = { lunge: [0.27, 0, 1, 10], lurch: [0.36, 0, 1.2, 12], dash: [0.34, 270, 1, 10], charge: [0.85, 215, 1.35, 12] };
 // weapon classes: how a weapon handles matters more than its numbers
@@ -81,6 +81,8 @@ const WCLASS = {
   sword: { label: 'SWORD', dur: 0.36, hitAt: 0.3, arc: 1.3, sweep: 1.5, st: 11, kb: 1, step: 34, ramp: 0.18 },
   dagger: { label: 'DAGGER', dur: 0.22, hitAt: 0.3, arc: 0.85, sweep: 0.9, st: 6, kb: 0.3, step: 85, ramp: 0.08, light: true },
   spear: { label: 'SPEAR', dur: 0.46, hitAt: 0.36, arc: 0.3, sweep: 0, st: 14, kb: 1.6, step: 12, ramp: 0.1, thrust: true },
+  bow: { label: 'BOW', dur: 0.5, hitAt: 0.6, arc: 0, sweep: 0, st: 8, kb: 0.5, step: 0, ramp: 0, ranged: true, ammo: 'arrow', speed: 250, light: true },
+  xbow: { label: 'CROSSBOW', dur: 1.05, hitAt: 0.14, arc: 0, sweep: 0, st: 5, kb: 1.8, step: 0, ramp: 0, ranged: true, ammo: 'bolt', speed: 340, crush: true },
   axe: { label: 'AXE', dur: 0.5, hitAt: 0.34, arc: 2.5, sweep: 2.6, st: 23, kb: 2.1, step: 18, ramp: 0.25, crush: true },
 };
 const frames = {};
@@ -93,7 +95,7 @@ function newState() {
   return {
     time: 16.5 * 60, day: 1, weather: 'clear', f: {}, q: {}, qorder: [], taken: {}, dead: {}, seq: [],
     inv: { gold: 0, branch: 1, rags: 1 },
-    p: { lvl: 1, xp: 0, lp: 0, str: 3, vit: 3, end: 3, hp: 80, weapon: 'branch', armor: 'rags', perks: {} },
+    p: { lvl: 1, xp: 0, lp: 0, str: 3, vit: 3, end: 3, hp: 80, weapon: 'branch', armor: 'rags', perks: {}, craft: {}, cpts: {} },
     rest: { x: px(PL.start[0]), y: py(PL.start[1]) }, pos: null,
   };
 }
@@ -116,8 +118,9 @@ const maxHp = () => 50 + G.p.vit * 10 + (G.p.perks.oath ? 25 : 0);
 const maxSt = () => 70 + G.p.end * 10;
 const weapon = () => ITEMS[G.p.weapon];
 const wcls = () => WCLASS[weapon().cls] || WCLASS.sword;
-const damage = () => weapon().dmg + G.p.str * 1.5;
-const armor = () => ITEMS[G.p.armor].def + (G.p.perks.oath ? 1 : 0) + (G.p.perks.ironskin ? 2 : 0);
+const buff = (k) => !!(G.buff && G.buff[k] > 0);
+const damage = () => weapon().dmg * (buff('oil') ? 1.33 : 1) + G.p.str * 1.5;
+const armor = () => ITEMS[G.p.armor].def + (G.p.perks.oath ? 1 : 0) + (G.p.perks.ironskin ? 2 : 0) + (buff('bark') ? 4 : 0);
 const xpNeed = (l = G.p.lvl) => Math.round(40 * Math.pow(l, 1.6));
 const hour = () => Math.floor(G.time / 60) % 24;
 const isNight = () => hour() >= 21 || hour() < 5;
@@ -128,7 +131,7 @@ const P = { x: 0, y: 0, aim: Math.PI / 2, st: 100, stDelay: 0, atk: null, combo:
 let actors = [], things = [], particles = [], floaters = [], arrows = [], toasts = [], zones = [];
 const cam = { x: 0, y: 0 };
 let mode = 'title', t = 0, hitstop = 0, shake = 0, fade = null, saveT = 0, stFlash = 0, hintT = 0;
-let dlg = null, menu = null, card = null, pendingEnd = false;
+let dlg = null, menu = null, card = null, pendingEnd = false, pendingCraft = null, craft = null;
 let region = '', regionT = 0, areaShow = 0, fogAmt = 0.3, lastHour = -1, gatesOpen = null, bossRef = null;
 const wisps = Array.from({ length: 14 }, (_, i) => ({ x: rand(36, 92) * TS, y: rand(62, 78) * TS, ph: i * 1.7 }));
 const drops = Array.from({ length: 90 }, () => ({ x: rand(0, W + 40), y: rand(0, H), v: rand(170, 230) }));
@@ -171,6 +174,8 @@ const A = {
   },
   learn(perk, cost) { G.p.lp -= cost; G.p.perks[perk] = 1; if (perk === 'oath') G.p.hp = maxHp(); toast(`LEARNED: ${PERKS[perk].name}`, GOLD); audio.sfx.level(); },
   end() { pendingEnd = 1; },
+  trade(t) { G.p.craft[t] = 1; G.p.cpts[t] = 0; toast(`TRADE LEARNED: ${TRADES[t].name}`, GOLD); toast(`WORK AT ${TRADES[t].place}`, DIM); audio.sfx.level(); },
+  craft(t) { pendingCraft = t; },
   end2() { pendingEnd = 2; },
   hurt: () => G.p.hp < maxHp(),
   heal() { G.p.hp = maxHp(); audio.sfx.drink(); burst(P.x, P.y - 6, 12, { sp: 30, life: 0.8, c: ['#8fe08f', '#c8ffc8'], up: -30 }); },
@@ -209,7 +214,7 @@ function populate(keepUnique) {
     const n = NPCS[id];
     if (n.actor || (!n.at && n.tx === undefined)) continue;
     const [tx, ty] = n.at ? PL[n.at] : [n.tx, n.ty];
-    actors.push({ isNpc: true, npc: id, x: px(tx), y: py(ty), frames: frames[n.look], ang: Math.PI / 2, walkT: 0, team: 'town', pi: 0, pause: rand(0, 4),
+    actors.push({ isNpc: true, npc: id, x: px(tx), y: py(ty), frames: frames[n.look], ang: Math.PI / 2, walkT: 0, team: 'town', pi: 0, pause: rand(0, 4), sched: world.ROUTINES[id] || null, where: 'out', rt: -1e9,
       path: n.walk ? world.WALKS[n.walk].map(([x, y]) => [px(x), py(y)]) : null });
   }
   if (!keepUnique) for (const [tx, ty] of world.HENS) actors.push({ isNpc: true, hen: true, x: px(tx), y: py(ty), hx: px(tx), hy: py(ty), face: 1, walkT: 0, pause: rand(0, 3), ang: 0, team: 'town' });
@@ -292,6 +297,26 @@ function buildThings() {
   add({ kind: 'cage', x: px(PL.cage[0]), y: py(PL.cage[1]) + 3, r: 0, spr: () => art.prop[G.f.eddaFree ? 'cageOpen' : 'cage'], label: () => null, use() {} });
   add({ kind: 'sign', x: px(31), y: py(52), r: 20, label: () => 'LOOK', use: () => showText('The cage has been here longer than whoever is in it. A board hangs from the post: "HE OPENED THE GATE AT NIGHT."') });
 
+  // homes: a door outside, a mat inside, a hearth to rest at, and a chest that is not yours
+  const HLOOT = { hall: { gold: 45, draught: 1 }, hedda: { ingot: 2, coal: 3 }, marta: { stew: 2, gold: 12 }, bera: { cured: 1, herb: 2 }, tobin: { gold: 6, bone: 3 }, mirna: { draught: 1, gland: 2, dust: 1 } };
+  for (const id in world.HOUSES) {
+    const Hs = world.HOUSES[id], owner = NPCS[Hs.owner].name;
+    fire('hf_' + id);
+    add({ kind: 'sign', x: px(Hs.out[0]), y: py(Hs.out[1]) - 6, r: 17, label: () => `ENTER ${Hs.name.toUpperCase()}`, use: () => { audio.sfx.open(); teleport(px(Hs.in[0]), py(Hs.in[1]) - 2, -Math.PI / 2); } });
+    add({ kind: 'sign', x: px(Hs.in[0]), y: py(Hs.in[1]) + 8, r: 15, flat: true, label: () => 'LEAVE', use: () => { audio.sfx.open(); teleport(px(Hs.out[0]), py(Hs.out[1]) + 4, Math.PI / 2); } });
+    chest('c_h_' + id, 'hc_' + id, HLOOT[id], () => {
+      // nobody minds what they do not see
+      const watching = actors.find((a) => a.isNpc && a.where === id && !a.sleeping);
+      if (watching) { toast(`"THAT IS NOT YOURS." - ${NPCS[watching.npc].name.toUpperCase()}`, BLOOD); audio.sfx.deny(); return false; }
+      toast(`STOLEN FROM ${owner.toUpperCase()}`, DIM);
+    });
+  }
+  // gathering: nodes grow back when you rest, like the roots do
+  world.ores.forEach(([tx, ty], i) => add({ kind: 'herb', id: 'h_o' + i, x: px(tx), y: py(ty) - 2, r: 16, spr: () => (G.taken['h_o' + i] ? null : art.prop.ore),
+    label: () => (G.taken['h_o' + i] ? null : 'DIG BOG IRON'), use() { G.taken['h_o' + i] = 1; audio.sfx.wood(); burst(px(tx), py(ty) - 4, 8, { sp: 60, life: 0.4, c: ['#6a6a74', '#c8703a'], g: 160 }); A.give('ore', 2); } }));
+  world.woods.forEach(([tx, ty], i) => add({ kind: 'herb', id: 'h_w' + i, x: px(tx), y: py(ty) - 2, r: 16, spr: () => (G.taken['h_w' + i] ? null : art.prop.deadfall),
+    label: () => (G.taken['h_w' + i] ? null : 'GATHER ASH WOOD'), use() { G.taken['h_w' + i] = 1; audio.sfx.wood(); A.give('wood'); } }));
+  for (const [t, key] of [['smith', 'anvil'], ['tanner', 'rack'], ['alch', 'cauldron']]) add({ kind: 'sign', x: px(PL[key][0]), y: py(PL[key][1]), r: 28, label: () => TRADES[t].place, use: () => openCraft(t) });
   world.herbs.forEach(([tx, ty], i) => add({ kind: 'herb', id: 'h' + i, x: px(tx), y: py(ty) - 3, r: 16, spr: () => (G.taken['h' + i] ? null : art.prop.herb),
     label: () => (G.taken['h' + i] ? null : 'PICK ROOT'), use() { G.taken['h' + i] = 1; A.give('herb'); } }));
   world.FLOWERS.forEach(([tx, ty], i) => add({ kind: 'flower', id: 'f' + i, x: px(tx), y: py(ty) - 2, r: 16,
@@ -420,6 +445,7 @@ function choose(o) {
 }
 function closeDialog() {
   dlg = null; mode = 'play';
+  if (pendingCraft) { const t = pendingCraft; pendingCraft = null; openCraft(t); }
   if (pendingEnd) { const n = pendingEnd; pendingEnd = false; showEnding(n); }
   save();
 }
@@ -484,14 +510,16 @@ function showEnding(n = 1) {
 const ROLL_T = 0.36;
 function startAttack() {
   if (P.st < 6) { stFlash = 0.3; return; }
-  let ang = input.dx || input.dy ? Math.atan2(input.dy, input.dx) : P.aim, best = null, bd = 54;
+  const rc = wcls();
+  if (rc.ranged && !(G.inv[rc.ammo] > 0)) { audio.sfx.deny(); P.lock = 0.4; return toast(`NO ${ITEMS[rc.ammo].name.toUpperCase()}`, BLOOD); }
+  let ang = input.dx || input.dy ? Math.atan2(input.dy, input.dx) : P.aim, best = null, bd = rc.ranged ? 190 : 54;
   for (const a of actors) {
     if (a.dead || a.isNpc || dormant(a) || !(hostile(a) || a.team === 'bandit' || a.team === 'wrecker' || a.kind === 'wight')) continue;
     if (!hostile(a) && !(input.dx || input.dy) ) continue;
     const d = Math.hypot(a.x - P.x, a.y - P.y);
-    if (d < bd && Math.abs(angDiff(Math.atan2(a.y - P.y, a.x - P.x), ang)) < 1.5) { bd = d; best = a; }
+    if (d < bd && Math.abs(angDiff(Math.atan2(a.y - P.y, a.x - P.x), ang)) < (rc.ranged ? 0.7 : 1.5)) { bd = d; best = a; }
   }
-  if (best && hostile(best)) ang = Math.atan2(best.y - P.y, best.x - P.x);
+  if (best && (hostile(best) || rc.ranged)) ang = Math.atan2(best.y - 6 - (P.y - 7), best.x - P.x);
   // combo: each swing chained in rhythm hits harder; with Heavy Hand every third is a crushing blow
   if (P.comboT <= 0) P.combo = 0;
   const c = wcls(), heavy = !!G.p.perks.heavy && P.combo % 3 === 2 && !c.light;
@@ -499,10 +527,17 @@ function startAttack() {
   P.atk = { t: 0, dur: c.dur * (heavy ? 1.4 : 1), hit: false, heavy, side: P.combo % 2 ? -1 : 1, ang, c, mult: 1 + Math.min(P.combo, 3) * c.ramp };
   P.combo++; P.queue = false;
   P.st -= c.st + (heavy ? 7 : 0); P.stDelay = 0.6;
-  audio.sfx[heavy || c.crush ? 'heavy' : 'swing']();
+  if (!c.ranged) audio.sfx[heavy || c.crush ? 'heavy' : 'swing']();
 }
 function playerStrike() {
   const at = P.atk, c = at.c, reach = weapon().reach + (at.heavy ? 4 : 0);
+  if (c.ranged) {
+    if (!(G.inv[c.ammo] > 0)) return;
+    A.take(c.ammo, 1); audio.sfx.arrow();
+    arrows.push({ mine: true, x: P.x + Math.cos(at.ang) * 6, y: P.y - 7 + Math.sin(at.ang) * 6, vx: Math.cos(at.ang) * c.speed, vy: Math.sin(at.ang) * c.speed, life: 1.1, ang: at.ang, c,
+      dmg: (weapon().dmg * (buff('oil') ? 1.33 : 1) + G.p.str * 0.8) * rand(0.9, 1.1) });
+    return;
+  }
   let any = false;
   for (const a of actors) {
     if (a.dead || a.isNpc || dormant(a)) continue;
@@ -567,8 +602,20 @@ function kill(a) {
   const roll = Math.random();
   if (a.kind === 'wolf' && roll < 0.75) A.give('pelt');
   if (['cutthroat', 'poacher', 'wrecker', 'ghoul', 'knight'].includes(a.kind)) A.give('gold', Math.floor(rand(5, 16)));
-  if (a.kind === 'toad' && roll < 0.4) A.give('herb');
-  if (a.kind === 'boar' && roll < 0.5) A.give('pelt');
+  const r2 = Math.random();
+  if (a.kind === 'toad' && roll < 0.6) A.give('gland');
+  if (a.kind === 'boar') { if (roll < 0.65) A.give('tusk'); if (r2 < 0.6) A.give('hide'); }
+  if (a.kind === 'spider' && roll < 0.7) A.give('silk');
+  if (a.kind === 'crab' && roll < 0.75) A.give('shell');
+  if (a.kind === 'wisp' && roll < 0.85) A.give('dust');
+  if (['skeleton', 'bonebow', 'knight'].includes(a.kind) && r2 < 0.6) A.give('bone', a.kind === 'knight' ? 2 : 1);
+  if ((a.kind === 'drowned' || a.kind === 'wrecker') && r2 < 0.45) A.give('saltiron');
+  if ((a.kind === 'bandit' || a.kind === 'cutthroat') && r2 < 0.35) A.give('coal', 2);
+  if (a.id === 'ox') A.give('ingot', 3);
+  if (a.id === 'greymaw') A.give('tusk', 2);
+  if (a.id === 'nettle') { A.give('dust', 3); A.give('gland', 3); }
+  if (a.id === 'bosun') A.give('saltiron', 3);
+  if (a.id === 'carrow') { A.give('steel', 2); A.give('shell', 3); }
   if (a.id === 'ox') { A.give('maul'); A.give('gold', 40); if (G.q.bounty) A.journal('bounty', 'The Ox is dead. Brann owes me for it.'); }
   if (a.id === 'greymaw') { A.give('pelt', 3); if (G.q.bounty) A.journal('bounty', 'Greymaw is dead. Brann owes me for it.'); }
   if (a.id === 'nettle') { A.give('draught', 3); A.give('gold', 50); if (G.q.bounty) A.journal('bounty', 'Old Nettle is dead. Brann owes me for it.'); }
@@ -625,6 +672,10 @@ function usePotion() {
   consume(id);
 }
 function consume(id) {
+  if (ITEMS[id].buff) {
+    const b = ITEMS[id].buff; A.take(id); G.buff = { ...(G.buff || {}), [b]: BUFFS[b].dur }; P.potionCd = 0.8; audio.sfx.drink();
+    floater(BUFFS[b].name, P.x, P.y - 20, '#8ff0d8'); burst(P.x, P.y - 6, 10, { sp: 30, life: 0.8, c: ['#8ff0d8', '#ffffff'], up: -30 }); return;
+  }
   const heal = ITEMS[id].heal * (id === 'herb' && G.p.perks.herblore ? 2 : 1);
   A.take(id); G.p.hp = Math.min(maxHp(), G.p.hp + heal); P.potionCd = 0.8; audio.sfx.drink();
   floater('+' + heal, P.x, P.y - 20, '#8fe08f');
@@ -632,6 +683,7 @@ function consume(id) {
 }
 
 function updatePlayer(dt) {
+  if (G.buff) for (const k in G.buff) if (G.buff[k] > 0 && (G.buff[k] -= dt) <= 0) { delete G.buff[k]; toast(`${BUFFS[k].name} HAS WORN OFF`, DIM); }
   const bog = world.tileAt(Math.floor(P.x / TS), Math.floor((P.y - 2) / TS)) === world.BOG;
   let ix = input.dx, iy = input.dy;
   if (dt > 0) { P.vx = (P.x - (P.lx ?? P.x)) / dt; P.vy = (P.y - (P.ly ?? P.y)) / dt; P.lx = P.x; P.ly = P.y; }
@@ -694,6 +746,46 @@ function updatePlayer(dt) {
   if (P.stDelay <= 0) P.st = Math.min(maxSt(), P.st + (P.blocking ? 8 : 34) * dt);
 }
 
+// Villagers keep hours: work, a meal at home, the hearth in the evening, bed.
+const nowEntry = (S) => { const h = (G.time / 60) % 24; let e = S[S.length - 1]; for (const s of S) if (h >= s[0]) e = s; return e; };
+function stride(a, x, y, dt) {
+  const dd = Math.hypot(x - a.x, y - a.y);
+  if (dd < 3) return true;
+  // nobody is watching: no need to walk the whole way
+  if (Math.abs(a.x - P.x) > 190 || Math.abs(a.y - P.y) > 125) { if (Math.abs(x - P.x) > 190 || Math.abs(y - P.y) > 125) { a.x = x; a.y = y; return true; } }
+  let ang = Math.atan2(y - a.y, x - a.x);
+  if (a.detourT > 0) { a.detourT -= dt; ang += a.detour * 1.3; }
+  a.ang = ang; a.walking = true; a.walkT += dt;
+  const sp = 26 * dt, moved = tryMove(a, Math.cos(ang) * sp, Math.sin(ang) * sp);
+  if (moved < sp * 0.4) { a.stuck = (a.stuck || 0) + dt; if (!(a.detourT > 0)) { a.detour = Math.random() < 0.5 ? -1 : 1; a.detourT = 0.7; } if (a.stuck > 3) { a.x = x; a.y = y; a.stuck = 0; } }
+  else a.stuck = Math.max(0, (a.stuck || 0) - dt * 0.5);
+  return false;
+}
+function routine(a, dt, d) {
+  const e = nowEntry(a.sched), here = (world.zoneOf(P.x, P.y).house || { id: 'out' }).id === a.where;
+  a.walking = false;
+  if (a.wake > 0) a.wake -= dt;
+  // the clock jumped (a rest, a new game): everyone is simply where they should be
+  if (Math.abs(G.time - a.rt) > 40) { a.where = e[1]; a.x = px(e[2]); a.y = py(e[3]); a.stuck = 0; }
+  a.rt = G.time;
+  const wantSleep = e[4] === 'sleep' && !(a.wake > 0);
+  if (a.sleeping && wantSleep) return;
+  a.sleeping = false;
+  if (here && d < 24 && !wantSleep) { a.ang = Math.atan2(P.y - a.y, P.x - a.x); return; }
+  if (a.where !== e[1]) {
+    const Hs = world.HOUSES[a.where === 'out' ? e[1] : a.where], [gx, gy] = a.where === 'out' ? Hs.out : Hs.in;
+    if (stride(a, px(gx), py(gy), dt)) {
+      if (a.where === 'out') { a.where = Hs.id; a.x = px(Hs.in[0]); a.y = py(Hs.in[1]) - 2; } else { a.where = 'out'; a.x = px(Hs.out[0]); a.y = py(Hs.out[1]) + 2; }
+      if (here || (world.zoneOf(P.x, P.y).house || { id: 'out' }).id === a.where) audio.sfx.open();
+    }
+    return;
+  }
+  if (e[4] === 'walk' && a.path) return wander(a, dt, d);
+  if (stride(a, px(e[2]), py(e[3]), dt)) {
+    if (wantSleep) { a.sleeping = true; a.bed = e[5]; }
+    else a.ang = here && d < 70 ? Math.atan2(P.y - a.y, P.x - a.x) : Math.PI / 2;
+  }
+}
 function wander(a, dt, d) {
   a.walking = false;
   if (a.hen) {
@@ -720,7 +812,7 @@ function updateActor(a, dt) {
   if (Math.abs(a.kx) + Math.abs(a.ky) > 1) { tryMove(a, a.kx * dt, a.ky * dt); a.kx *= Math.pow(0.002, dt); a.ky *= Math.pow(0.002, dt); }
   const dx = P.x - a.x, dy = P.y - a.y, d = Math.hypot(dx, dy), def = a.def;
   if (a.isNpc || !hostile(a)) {
-    if (a.hen || a.path) wander(a, dt, d); else if (d < 60) a.ang = Math.atan2(dy, dx);
+    if (a.sched) routine(a, dt, d); else if (a.hen || a.path) wander(a, dt, d); else if (d < 60) a.ang = Math.atan2(dy, dx);
     if (!a.isNpc && a.state !== 'idle') a.state = 'idle';
     return;
   }
@@ -747,7 +839,6 @@ function updateActor(a, dt) {
     case 'idle':
       if (d < def.aggro * (a.kind === 'drowned' && G.p.perks.charm ? 0.5 : 1) && !P.dead) {
         a.state = 'chase'; a.alert = 0.7; a.wait = rand(0.2, 0.7);
-        audio.sfx[def.beast === 'wolf' || def.beast === 'alpha' || def.beast === 'boar' ? 'growl' : a.kind === 'drowned' || a.kind === 'ghoul' ? 'moan' : def.look === 'skeleton' || def.look === 'bonebow' || def.look === 'knight' ? 'rattle' : 'select']();
         // one howl wakes the pack
         for (const o of actors) if (o !== a && (o.kind === a.kind || def.mini) && !o.isNpc && !o.dead && o.state === 'idle' && hostile(o) && !dormant(o) && Math.hypot(o.x - a.x, o.y - a.y) < 96) { o.state = 'chase'; o.alert = 0.7; o.wait = rand(0.5, 1.4); }
       }
@@ -825,7 +916,11 @@ function updateActor(a, dt) {
         a.t = 0.16; audio.sfx[def.boss ? 'heavy' : 'swing']();
         mv(Math.cos(a.ang) * 6, Math.sin(a.ang) * 6);
         const d2 = Math.hypot(P.x - a.x, P.y - a.y);
-        if (d2 < def.range + 7 && Math.abs(angDiff(Math.atan2(P.y - a.y, P.x - a.x), a.ang)) < (def.arc || 1.15)) hurtPlayer(a, def.dmg, a.ang);
+        if (d2 < def.range + 7 && Math.abs(angDiff(Math.atan2(P.y - a.y, P.x - a.x), a.ang)) < (def.arc || 1.15)) {
+          const hp0 = G.p.hp; hurtPlayer(a, k === 'grab' ? Math.round(def.dmg * 0.7) : def.dmg, a.ang);
+          // cold hands that do not let go: you can barely move until you tear free
+          if (k === 'grab' && G.p.hp < hp0 && !P.dead) { P.slow = 1.5; P.kx = 0; P.ky = 0; a.wait = 0; floater('SEIZED', P.x, P.y - 24, '#7fb89a'); }
+        }
       }
       break;
     }
@@ -893,6 +988,17 @@ function updateHazards(dt) {
     }
     ar.x += ar.vx * dt; ar.y += ar.vy * dt;
     if (ar.kind !== 'orb' && world.solid(Math.floor(ar.x / TS), Math.floor((ar.y + 6) / TS)) && ![world.DEEP, world.SEA].includes(world.tileAt(Math.floor(ar.x / TS), Math.floor((ar.y + 6) / TS)))) ar.life = 0;
+    if (ar.mine) {
+      for (const a of actors) {
+        if (a.dead || a.isNpc || dormant(a) || Math.hypot(ar.x - a.x, ar.y - (a.y - 6 - (a.def.fly ? 9 : 0))) > (a.def.r || 5) + 4) continue;
+        // an arrow out of nowhere is worth two in a fight
+        const unseen = a.state === 'idle' || a.state === 'home';
+        hitActor(a, Math.round(ar.dmg * (unseen ? 2 : 1)), ar.ang, { c: ar.c, tag: unseen ? 'AMBUSH' : null });
+        if (unseen && !a.dead && hostile(a)) { a.state = 'chase'; a.alert = 0.7; }
+        ar.life = 0; hitstop = 0.03; break;
+      }
+      continue;
+    }
     if (Math.hypot(ar.x - P.x, ar.y - (P.y - 7)) < (ar.kind === 'orb' ? 7 : 6)) {
       const open = !(P.dead || P.inv > 0 || P.rollT > 0.08);
       hurtPlayer(ar.src || null, ar.dmg, ar.ang); ar.life = 0;
@@ -929,7 +1035,7 @@ function nearestUse() {
     if (!a.npc || a.dead || hostile(a) || (a.id === 'varga' && G.f.duel === 'on')) continue;
     if (a.kind === 'wight' && G.f.wight) continue;
     const d = Math.hypot(a.x - P.x, a.y - P.y);
-    if (d < 26 && d < bd) { bd = d; best = { label: 'TALK', x: a.x, y: a.y - 20, use: () => openDialog(a.npc, a) }; }
+    if (d < 26 && d < bd) { bd = d; best = { label: a.sleeping ? 'WAKE' : 'TALK', x: a.x, y: a.y - 20, use: () => { if (a.sleeping) { a.sleeping = false; toast(`${NPCS[a.npc].name.toUpperCase()} WAKES, NOT GLADLY`, DIM); } a.wake = 40; openDialog(a.npc, a); } }; }
   }
   for (const th of things) {
     const d = Math.hypot(th.x - P.x, th.y - 6 - (P.y - 4));
@@ -997,13 +1103,75 @@ function updateMenu() {
   } else if (menu.tab === 1 && n) {
     const id = packList()[menu.sel], it = ITEMS[id];
     if (it.type === 'weapon' || it.type === 'armor') { A.equip(id); audio.sfx.open(); }
-    else if (it.type === 'use' && G.p.hp < maxHp()) { consume(id); menu.sel = Math.min(menu.sel, packList().length - 1); }
+    else if (it.type === 'use' && (it.buff || G.p.hp < maxHp())) { consume(id); menu.sel = Math.min(menu.sel, packList().length - 1); }
     else audio.sfx.deny();
   }
 }
 
+// ---------------------------------------------------------------- trades
+const recipesOf = (t) => RECIPES.filter((r) => r[0] === t);
+const canMake = (r) => G.p.craft[r[0]] >= r[1] && Object.keys(r[4]).every((k) => (G.inv[k] || 0) >= r[4][k]);
+function openCraft(t) {
+  if (actors.some((a) => !a.isNpc && !a.dead && a.state !== 'idle' && hostile(a) && Math.hypot(a.x - P.x, a.y - P.y) < 120)) return toast('NOT WHILE ENEMIES ARE NEAR', BLOOD);
+  if (!G.p.craft[t]) return showText(`You do not know this trade. ${TRADES[t].who} could teach you.`);
+  craft = { t, sel: 0, flash: 0 }; mode = 'craft'; P.atk = null; P.blocking = false; audio.sfx.open();
+}
+function updateCraft() {
+  const list = recipesOf(craft.t), n = list.length;
+  if (input.hit('menu') || input.hit('back')) { mode = 'play'; craft = null; audio.sfx.select(); save(); return; }
+  if (input.hit('up')) { craft.sel = (craft.sel + n - 1) % n; audio.sfx.select(); }
+  if (input.hit('down')) { craft.sel = (craft.sel + 1) % n; audio.sfx.select(); }
+  if (!(input.hit('act') || input.hit('use'))) return;
+  const r = list[craft.sel], t = craft.t;
+  if (!canMake(r)) return audio.sfx.deny();
+  for (const k in r[4]) { G.inv[k] -= r[4][k]; if (G.inv[k] <= 0) delete G.inv[k]; }
+  audio.sfx[t === 'smith' ? 'block' : t === 'alch' ? 'drink' : 'wood'](); if (t === 'smith') audio.sfx.parry();
+  A.give(r[2], r[3]);
+  G.p.cpts[t] = (G.p.cpts[t] || 0) + r[5];
+  while (G.p.craft[t] < 3 && G.p.cpts[t] >= RANK_AT[G.p.craft[t] + 1]) { G.p.craft[t]++; toast(`${TRADES[t].name}: YOU ARE NOW A ${RANKS[G.p.craft[t]]}`, GOLD); audio.sfx.level(); }
+}
+function drawCraft() {
+  const x = 16, y = 12, w = W - 32, h = H - 24, t = craft.t, T = TRADES[t], rank = G.p.craft[t], list = recipesOf(t);
+  ctx.fillStyle = 'rgba(5,4,10,0.6)'; ctx.fillRect(0, 0, W, H);
+  panel(x, y, w, h);
+  drawText(ctx, T.name, x + 10, y + 7, GOLD);
+  drawText(ctx, rank < 3 ? `${RANKS[rank]} · ${G.p.cpts[t] || 0} / ${RANK_AT[rank + 1]} TO ${RANKS[rank + 1]}` : 'MASTER', x + w - 10, y + 7, BONE, { align: 'right' });
+  ctx.fillStyle = '#2a2230'; ctx.fillRect(x + 6, y + 17, w - 12, 1);
+  const cy0 = y + 24, top = clamp(craft.sel - 5, 0, Math.max(0, list.length - 12));
+  list.slice(top, top + 12).forEach((r, j) => {
+    const i = top + j, it = ITEMS[r[2]], sel = i === craft.sel, locked = rank < r[1], ok = canMake(r);
+    if (sel) { ctx.fillStyle = '#2a2230'; ctx.fillRect(x + 6, cy0 + j * 10 - 2, 134, 9); }
+    ctx.globalAlpha = locked ? 0.35 : 1; ctx.drawImage(art.icon[it.icon], x + 9, cy0 + j * 10 - 1); ctx.globalAlpha = 1;
+    drawText(ctx, it.name + (r[3] > 1 ? ` X${r[3]}` : ''), x + 21, cy0 + j * 10, locked ? '#5a5262' : ok ? (sel ? '#ffffff' : GOLD) : sel ? BONE : DIM);
+  });
+  const r = list[craft.sel], it = ITEMS[r[2]], rx = x + 150, locked = rank < r[1];
+  drawText(ctx, it.name, rx, cy0, locked ? BONE : GOLD);
+  if (locked) {
+    drawText(ctx, `REQUIRES ${RANKS[r[1]]}`, rx, cy0 + 10, BLOOD);
+    wrap('You are not yet good enough to attempt this. Make other things first; the trade teaches itself.', 124).forEach((ln, i) => drawText(ctx, ln, rx, cy0 + 24 + i * 8, '#5a5262'));
+  } else {
+    const stat = it.type === 'weapon' ? `${(WCLASS[it.cls] || WCLASS.sword).label} · DAMAGE ${it.dmg} · REACH ${it.reach}` : it.type === 'armor' ? `ARMOUR ${it.def}` : it.buff ? `LASTS ${BUFFS[it.buff].dur} SECONDS` : it.heal ? `HEALS ${it.heal}` : 'MATERIAL';
+    drawText(ctx, stat, rx, cy0 + 10, BONE);
+    // how it compares with what you carry
+    const cur = it.type === 'weapon' ? weapon().dmg : it.type === 'armor' ? ITEMS[G.p.armor].def : null, val = it.type === 'weapon' ? it.dmg : it.def;
+    if (cur !== null) drawText(ctx, val > cur ? `+${val - cur} OVER WHAT YOU CARRY` : val < cur ? `${val - cur} UNDER WHAT YOU CARRY` : 'EQUAL TO WHAT YOU CARRY', rx, cy0 + 19, val > cur ? '#9fc8a0' : DIM);
+    wrap(it.desc || '', 124).slice(0, 4).forEach((ln, i) => drawText(ctx, ln, rx, cy0 + 31 + i * 8, DIM));
+    drawText(ctx, 'NEEDS', rx, cy0 + 68, '#8a7a4a');
+    Object.keys(r[4]).forEach((k, i) => {
+      const have = G.inv[k] || 0, need = r[4][k], yy = cy0 + 78 + i * 9;
+      ctx.drawImage(art.icon[ITEMS[k].icon], rx, yy - 1);
+      drawText(ctx, ITEMS[k].name, rx + 12, yy, have >= need ? BONE : DIM);
+      drawText(ctx, `${have}/${need}`, x + w - 10, yy, have >= need ? '#9fc8a0' : BLOOD, { align: 'right' });
+    });
+  }
+  drawText(ctx, canMake(r) ? `[SPACE] ${T.verb}` : locked ? '' : 'YOU LACK THE MATERIALS', x + 10, y + h - 12, canMake(r) ? GOLD : DIM);
+  drawText(ctx, '[ESC] LEAVE', x + w - 10, y + h - 12, DIM, { align: 'right' });
+}
+
 // ---------------------------------------------------------------- update
-function snapCam() { const z = world.zoneOf(P.x, P.y); cam.x = clamp(P.x - W / 2, z.x, z.x + z.w - W); cam.y = clamp(P.y - 8 - H / 2, z.y, z.y + z.h - H); }
+// a room smaller than the screen sits in the middle of it
+const camAt = (z) => [z.w < W ? z.x + z.w / 2 - W / 2 : clamp(P.x - W / 2, z.x, z.x + z.w - W), z.h < H ? z.y + z.h / 2 - H / 2 : clamp(P.y - 8 - H / 2, z.y, z.y + z.h - H)];
+function snapCam() { [cam.x, cam.y] = camAt(world.zoneOf(P.x, P.y)); }
 function startGame(fresh) {
   if (fresh) { G = newState(); localStorage.removeItem(SAVE_KEY); }
   const at = fresh ? G.rest : G.pos || G.rest;
@@ -1040,6 +1208,7 @@ function update(dt) {
     if (card.t > 3.2) respawn();
   } else if (mode === 'dialog') updateDialog(dt);
   else if (mode === 'menu') updateMenu();
+  else if (mode === 'craft') updateCraft();
   else if (mode === 'play' && !fade) {
     if (hitstop > 0) hitstop -= dt;
     else {
@@ -1060,7 +1229,7 @@ function update(dt) {
 
   if (mode !== 'title') {
     const z = world.zoneOf(P.x, P.y);
-    const tx = clamp(P.x - W / 2, z.x, z.x + z.w - W), ty = clamp(P.y - 8 - H / 2, z.y, z.y + z.h - H), k = Math.min(1, dt * 7);
+    const [tx, ty] = camAt(z), k = Math.min(1, dt * 7);
     cam.x += (tx - cam.x) * k; cam.y += (ty - cam.y) * k;
   }
   P.hpLag += (G.p.hp - P.hpLag) * Math.min(1, dt * 3);
@@ -1070,6 +1239,7 @@ function update(dt) {
   audio.setMood(nightAmt());
   if (mode !== 'title') {
     audio.setArea(reg);
+    if (reg.startsWith('h_') && !AREA[reg]) { AREA[reg] = world.HOUSES[reg.slice(2)].name; FOG[reg] = 0.001; }
     audio.setDanger(mode === 'play' ? actors.filter((a) => !a.isNpc && !a.dead && a.state !== 'idle' && a.state !== 'home' && hostile(a)).length : 0);
     let fire = 0;
     for (const th of things) if (th.kind === 'fire') fire = Math.max(fire, 1 - Math.hypot(th.x - P.x, th.y - P.y) / 80);
@@ -1093,6 +1263,7 @@ function update(dt) {
 const SKY = [[0, [10, 14, 34, 0.8]], [4.5, [10, 14, 34, 0.8]], [6, [84, 60, 84, 0.42]], [8, [42, 52, 72, 0.2]], [16.5, [42, 52, 72, 0.2]], [19, [86, 46, 62, 0.42]], [21, [10, 14, 34, 0.8]], [24, [10, 14, 34, 0.8]]];
 function sky() {
   if (mode !== 'title' && world.zoneOf(P.x, P.y).id === 'crypt') return [8, 10, 24, 0.86];
+  if (mode !== 'title' && world.zoneOf(P.x, P.y).house) return [20, 12, 8, 0.4];
   const h = mode === 'title' ? 19.4 : G.time / 60;
   let i = 0;
   while (i < SKY.length - 2 && h >= SKY[i + 1][0]) i++;
@@ -1144,8 +1315,17 @@ function drawLighting(cx, cy) {
 
 // ---------------------------------------------------------------- drawing: world
 function shadow(x, y, w) { ctx.fillStyle = 'rgba(8,8,14,0.3)'; ctx.fillRect(x - w / 2 + 1, y - 1, w - 2, 3); ctx.fillRect(x - w / 2, y, w, 1); }
-function blade(x, y, ang, len, col, kind) {
+function blade(x, y, ang, len, col, kind, drawn = 0) {
   const c = Math.cos(ang), s = Math.sin(ang), dot = (r, o = 0) => ctx.fillRect(Math.round(x + c * r - s * o), Math.round(y + s * r + c * o), 1, 1);
+  if (kind === 'bow' || kind === 'xbow') {
+    // a stave across the line of fire, the string behind it, and whatever is nocked
+    const xb = kind === 'xbow', hw = xb ? 4 : 6;
+    if (xb) { ctx.fillStyle = '#6a4a30'; for (let r = 0; r <= 8; r++) dot(r); }
+    ctx.fillStyle = xb ? '#b8bec6' : '#8a6a4a'; for (let o = -hw; o <= hw; o++) dot(7 - Math.round(o * o / (xb ? 8 : 9)), o);
+    ctx.fillStyle = '#d8d0b8'; for (let o = -hw + 1; o < hw; o++) dot(7 - Math.round(hw * hw / (xb ? 8 : 9)) - (drawn ? Math.round((hw - Math.abs(o)) * 0.7) : 0), o);
+    if (drawn) { ctx.fillStyle = '#e8e8f0'; for (let r = 2; r <= 9; r++) dot(r); }
+    return;
+  }
   for (let r = 2; r <= len; r++) {
     if (kind === 'spear') ctx.fillStyle = r > len - 4 ? (r === len ? '#ffffff' : col) : '#6a4a30';
     else if (kind === 'axe') ctx.fillStyle = '#6a4a30';
@@ -1180,8 +1360,9 @@ function drawPlayer(cx, cy) {
     ctx.save(); ctx.translate(x, y - 7); ctx.rotate(k * Math.PI * 2 * (P.rollDx < 0 ? -1 : 1)); ctx.drawImage(img, -6, -8); ctx.restore();
     return;
   }
-  const len = weapon().reach - 7, wk = weapon().cls === 'spear' || weapon().cls === 'axe' ? weapon().cls : null;
+  const len = weapon().reach - 7, wk = ['spear', 'axe', 'bow', 'xbow'].includes(weapon().cls) ? weapon().cls : null;
   const weaponDraw = () => {
+    if (P.atk && P.atk.c.ranged) { blade(x, y - 7, P.atk.ang, len, bladeCol(), wk, P.atk.t < P.atk.dur * P.atk.c.hitAt ? 1 : 0); return; }
     if (P.atk) {
       const at = P.atk, c = at.c, k = clamp(at.t / (at.dur * (c.hitAt + 0.3)), 0, 1), e = 1 - Math.pow(1 - k, 3);
       let cur = at.ang, L = len + (at.heavy ? 3 : 0), bx = x, by = y - 7;
@@ -1217,6 +1398,13 @@ function drawActor(a, cx, cy) {
   let img, ox, oy;
   const moving = a.isNpc ? a.walking : a.state === 'chase' || a.state === 'home' || a.state === 'retreat' || a.state === 'dodge';
   if (a.hen) { img = art.hen[a.face < 0 ? 'l' : 'r'][a.walking ? Math.floor(a.walkT * 9) % 2 : 0]; ctx.drawImage(img, x - 4, y - 6); return; }
+  if (a.sleeping && a.bed) {
+    // only a head on the pillow
+    const bx = Math.round(px(a.bed[0]) - cx), by = Math.round(py(a.bed[1]) - cy), fr = a.frames.down[0];
+    ctx.drawImage(fr, 0, 0, fr.width, 6, bx - 6, by - 8, fr.width, 6);
+    drawText(ctx, 'Z', bx + 6 + Math.round(Math.sin(t * 2) * 2), by - 18 - Math.round((t * 4) % 6), '#8a8298', { outline: art.INK });
+    return;
+  }
   const lift = def && def.fly ? 9 + Math.round(Math.sin(t * 5 + a.x) * 2) : Math.round(a.z || 0);
   if (def && def.beast) {
     const set = art.beast[def.beast][a.face < 0 ? 'l' : 'r'];
@@ -1256,6 +1444,7 @@ function drawActor(a, cx, cy) {
     const L = RUSH[a.atk][0] * (RUSH[a.atk][1] || (a.atk === 'lurch' ? def.lurch : def.lunge) || 220), n = Math.floor(L / 5);
     for (let i = 1; i < n; i++) { ctx.fillStyle = `rgba(255,90,70,${0.5 * (1 - i / n)})`; ctx.fillRect(Math.round(x + Math.cos(a.ang) * i * 5), Math.round(y - 2 + Math.sin(a.ang) * i * 5), 2, 1); }
   }
+  if (a.state === 'windup' && a.atk === 'grab') { ctx.fillStyle = def.blood; for (const o of [-0.5, 0.5]) for (let r = 4; r < 9; r++) ctx.fillRect(Math.round(x + Math.cos(a.ang + o) * r), Math.round(y - 8 + Math.sin(a.ang + o) * r), 1, 1); }
   const up = def && !def.beast && dirOf(a.ang) === 'up';
   if (up) wpn();
   put(img);
@@ -1378,6 +1567,8 @@ function bar(x, y, w, v, lag, col, colLag) {
   ctx.fillStyle = 'rgba(255,255,255,0.25)'; ctx.fillRect(x, y, Math.round(w * clamp(v, 0, 1)), 1);
 }
 function drawHUD(cx, cy) {
+  if (wcls().ranged) { const n = G.inv[wcls().ammo] || 0; ctx.drawImage(art.icon.arrow, W - 14, 35); drawText(ctx, String(n), W - 17, 36, n ? GOLD : BLOOD, { align: 'right', outline: art.INK }); }
+  if (G.buff) Object.keys(G.buff).forEach((k, i) => drawText(ctx, `${BUFFS[k].name} ${Math.ceil(G.buff[k])}`, 6, 25 + i * 8, '#8ff0d8', { outline: art.INK }));
   for (const f of floaters) {
     ctx.globalAlpha = f.t > 0.6 ? (0.9 - f.t) / 0.3 : 1;
     drawText(ctx, f.text, Math.round(f.x - cx), Math.round(f.y - cy - f.t * 16), f.col, { align: 'center', outline: art.INK });
@@ -1474,8 +1665,7 @@ function drawMenu() {
       .forEach(([a, b], i) => { drawText(ctx, a, rx, cy0 + i * 9, DIM); drawText(ctx, b, rx + 38, cy0 + i * 9, BONE); });
     const known = PERK_IDS.filter((p) => G.p.perks[p]).length;
     drawText(ctx, `PERKS LEARNED: ${known} / ${PERK_IDS.length}`, x + 10, cy0 + 64, known ? GOLD : DIM);
-    drawText(ctx, 'SEE THE PERKS PAGE. TRAINERS TEACH FOR LEARNING POINTS;', x + 10, cy0 + 76, '#5a5262');
-    drawText(ctx, 'SOME THINGS ARE ONLY EARNED.', x + 10, cy0 + 85, '#5a5262');
+    Object.keys(TRADES).forEach((t, i) => { const r = G.p.craft[t] || 0; drawText(ctx, TRADES[t].name, x + 10, cy0 + 76 + i * 9, r ? BONE : '#5a5262'); drawText(ctx, r ? `${RANKS[r]}${r < 3 ? ` · ${G.p.cpts[t] || 0}/${RANK_AT[r + 1]}` : ''}` : 'NOT LEARNED', x + 60, cy0 + 76 + i * 9, r ? GOLD : '#5a5262'); });
   } else if (menu.tab === 1) {
     const list = packList(), top = clamp(menu.sel - 5, 0, Math.max(0, list.length - 11));
     list.slice(top, top + 11).forEach((id, j) => {
@@ -1488,7 +1678,8 @@ function drawMenu() {
     if (id) {
       const it = ITEMS[id], rx = x + 146;
       drawText(ctx, it.name, rx, cy0, GOLD);
-      const stat = it.type === 'weapon' ? `${(WCLASS[it.cls] || WCLASS.sword).label} · DAMAGE ${it.dmg} · REACH ${it.reach}` : it.type === 'armor' ? `ARMOUR ${it.def}` : it.type === 'use' ? `HEALS ${it.heal}` : '';
+      if (it.made) drawText(ctx, 'MADE BY YOUR HAND', rx, y + h - 22, '#8a7a4a');
+      const stat = it.type === 'weapon' ? `${(WCLASS[it.cls] || WCLASS.sword).label} · DAMAGE ${it.dmg} · REACH ${it.reach}` : it.type === 'armor' ? `ARMOUR ${it.def}` : it.type === 'use' ? (it.buff ? `LASTS ${BUFFS[it.buff].dur} SECONDS` : `HEALS ${it.heal}`) : it.type === 'mat' ? 'MATERIAL' : it.type === 'ammo' ? 'AMMUNITION' : '';
       if (stat) drawText(ctx, stat, rx, cy0 + 10, BONE);
       wrap(it.desc || '', 128).forEach((ln, i) => drawText(ctx, ln, rx, cy0 + 22 + i * 8, DIM));
       const act = it.type === 'weapon' || it.type === 'armor' ? '[SPACE] EQUIP' : it.type === 'use' ? '[SPACE] USE' : '';
@@ -1568,11 +1759,14 @@ const fogC = art.canvas(256, 128);
 
 function render() {
   const [cx, cy] = drawWorld();
+  const zn = mode === 'title' ? null : world.zoneOf(P.x, P.y);
+  if (zn && zn.house) { const x0 = Math.round(zn.x - cx), y0 = Math.round(zn.y - cy), x1 = x0 + zn.w - 0, y1 = y0 + zn.h - 10; ctx.fillStyle = '#07060a'; ctx.fillRect(0, 0, W, y0); ctx.fillRect(0, y1, W, H); ctx.fillRect(0, 0, x0 + 14, H); ctx.fillRect(x1 - 14, 0, W, H); }
   if (mode === 'title') drawTitle();
   else {
     if (mode !== 'card') drawHUD(cx, cy);
     if (mode === 'dialog') drawDialog();
     else if (mode === 'menu') drawMenu();
+    else if (mode === 'craft') drawCraft();
     else if (mode === 'card' || mode === 'dead') drawCard();
   }
   if (fade) { ctx.fillStyle = `rgba(4,3,8,${clamp(1 - Math.abs(fade.t - 0.4) / 0.4, 0, 1)})`; ctx.fillRect(0, 0, W, H); }

@@ -13,7 +13,7 @@ export function init() {
   master = ac.createGain(); master.gain.value = muted ? 0 : 0.9; master.connect(ac.destination);
   sfxBus = ac.createGain(); sfxBus.gain.value = 0.5; sfxBus.connect(master);
 
-  musicBus = ac.createGain(); musicBus.gain.value = 0.2;
+  musicBus = ac.createGain(); musicBus.gain.value = 0.27;
   const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1500;
   const delay = ac.createDelay(1.5); delay.delayTime.value = 0.62;
   const fb = ac.createGain(); fb.gain.value = 0.45;
@@ -66,29 +66,56 @@ function noise(dur, { v = 0.2, f = 1000, q = 1, type = 'lowpass', at = 0, f2 = 0
   s.start(t, Math.random() * 2); s.stop(t + dur + 0.05);
 }
 
-// --- music: every region has its own slow piece. Same engine, different key, pace, voice and habits.
-//   ch: chords (bass, fifth-ish, colour)   sc: melody notes   sd: seconds per step   mel: [wave, chance, octave]
+// --- music: every place has its own piece - its own key, pace, instruments and tune.
+//   ch: four chords, one per bar (bass, middle, top)      sd: seconds per step, sixteen steps to a bar
+//   tune: bars of sixteen steps, a note or 0              arp: which chord note is plucked on each step
+const _ = 0;
 const AREAS = {
-  heath: { ch: [[38, 45, 53], [34, 41, 50], [36, 43, 52], [33, 45, 52]], sc: [62, 64, 65, 69, 70, 72, 74, 76, 77], sd: 0.52, mel: ['triangle', 0.55, 0], drone: 0.6 },
-  shore: { ch: [[38, 45, 57], [36, 43, 55], [38, 45, 57], [33, 40, 52]], sc: [69, 72, 74, 76, 79, 81], sd: 0.7, mel: ['sine', 0.35, 0], drone: 0.5, swell: true },
-  wood: { ch: [[33, 40, 48], [29, 36, 48], [31, 38, 50], [28, 40, 47]], sc: [57, 59, 60, 64, 65, 67, 69], sd: 0.6, mel: ['triangle', 0.4, -12], drone: 0.7, knock: true },
-  village: { ch: [[38, 45, 53], [43, 50, 59], [36, 43, 52], [33, 45, 52]], sc: [62, 64, 65, 67, 69, 71, 72, 74], sd: 0.3, mel: ['triangle', 0.5, 0], drone: 0.3, lute: true },
-  fen: { ch: [[38, 44, 51], [37, 44, 50], [38, 44, 53], [36, 42, 51]], sc: [62, 63, 65, 68, 69, 74, 75], sd: 0.66, mel: ['sine', 0.28, 12], drone: 0.65, sour: true },
-  chapel: { ch: [[38, 45, 50], [43, 50, 55], [33, 40, 45], [38, 45, 50]], sc: [62, 65, 69, 70, 74], sd: 0.8, mel: ['sine', 0.3, 0], drone: 0.5, organ: true },
-  roost: { ch: [[40, 47, 52], [41, 48, 53], [40, 47, 55], [38, 45, 53]], sc: [64, 65, 67, 69, 71, 72], sd: 0.34, mel: ['square', 0.3, -12], drone: 0.4, drum: true },
-  crypt: { ch: [[26, 33, 39], [27, 33, 38], [26, 32, 39], [25, 33, 37]], sc: [74, 75, 81, 82, 86], sd: 0.75, mel: ['sine', 0.22, 12], drone: 0.8, sour: true },
-  rock: { ch: [[31, 38, 46], [34, 41, 50], [29, 36, 48], [33, 38, 45]], sc: [62, 65, 67, 69, 70, 72, 74], sd: 0.38, mel: ['triangle', 0.5, 0], drone: 0.45, swell: true, shanty: true },
+  // a lone pipe over a held fifth
+  heath: { sd: 0.46, ch: [[38, 45, 53], [34, 41, 50], [36, 43, 52], [33, 40, 52]], drone: 0.5, tw: 'triangle', tv: 0.24, tl: 5, play: 0.9,
+    tune: [[74, _, _, _, 72, _, 69, _, _, _, _, _, 65, _, 67, _], [69, _, _, _, _, _, _, _, 72, _, 70, _, 69, _, _, _], [67, _, _, _, 64, _, 67, _, _, _, 72, _, _, _, _, _], [69, _, _, _, _, _, 64, _, 62, _, _, _, _, _, _, _]] },
+  // surf, open fifths, a few high notes like gulls
+  shore: { sd: 0.66, ch: [[38, 45, 57], [36, 43, 55], [38, 45, 57], [33, 40, 52]], drone: 0.45, tw: 'sine', tv: 0.2, tl: 6, play: 0.7, swell: true,
+    tune: [[81, _, _, _, _, _, _, _, 79, _, _, _, 76, _, _, _], [_, _, _, _, 74, _, _, _, _, _, _, _, 72, _, _, _], [81, _, _, _, _, _, 84, _, 81, _, _, _, _, _, _, _], [76, _, _, _, _, _, _, _, 69, _, _, _, _, _, _, _]] },
+  // low and slow, a cello line and something knocking on a trunk
+  wood: { sd: 0.56, ch: [[33, 40, 48], [29, 36, 48], [31, 38, 50], [28, 40, 47]], drone: 0.62, tw: 'sawtooth', tv: 0.085, tl: 7, ta: 0.25, play: 0.95, knock: true, bass: [0, 10], bw: 'triangle',
+    tune: [[57, _, _, _, _, _, 60, _, 59, _, _, _, _, _, _, _], [52, _, _, _, _, _, _, _, 55, _, 57, _, _, _, _, _], [59, _, _, _, _, _, 62, _, 60, _, _, _, 59, _, _, _], [56, _, _, _, _, _, _, _, 52, _, _, _, _, _, _, _]] },
+  // a lute dance, a tambour: the only place with a pulse you could clap to
+  village: { sd: 0.2, ch: [[38, 45, 53], [36, 43, 52], [41, 48, 57], [33, 40, 52]], drone: 0.14, tw: 'triangle', tv: 0.2, tl: 2.5, play: 1,
+    arp: [0, _, 2, 1, _, 2, 1, _, 0, _, 2, 1, _, 1, 2, _], kick: [0, 8], hat: [4, 12, 14],
+    tune: [[74, _, 77, _, 76, _, 74, _, 72, _, 74, _, 69, _, _, _], [72, _, 74, _, 76, _, 72, _, 67, _, _, _, 71, _, 72, _], [77, _, 81, _, 79, _, 77, _, 76, _, 77, _, 72, _, _, _], [76, _, 74, _, 73, _, 76, _, 74, _, _, _, _, _, _, _]] },
+  // sour, slow, glassy: notes that do not quite agree with each other
+  fen: { sd: 0.7, ch: [[38, 44, 51], [37, 44, 50], [38, 44, 53], [36, 42, 51]], drone: 0.55, tw: 'sine', tv: 0.15, tl: 8, play: 0.75, sour: true, to: 12,
+    tune: [[74, _, _, _, _, _, 75, _, _, _, _, _, _, _, 68, _], [_, _, _, _, 69, _, _, _, _, _, 63, _, _, _, _, _], [74, _, _, _, _, _, _, _, 80, _, _, _, 75, _, _, _], [_, _, 68, _, _, _, _, _, 62, _, _, _, _, _, _, _]] },
+  // an organ chorale in an empty nave
+  chapel: { sd: 0.72, ch: [[38, 45, 53], [43, 50, 58], [33, 40, 49], [38, 45, 50]], drone: 0.4, tw: 'sine', tv: 0.2, tl: 9, ta: 0.2, play: 1, organ: true,
+    tune: [[74, _, _, _, _, _, _, _, 77, _, _, _, 76, _, _, _], [74, _, _, _, _, _, _, _, 70, _, _, _, _, _, _, _], [69, _, _, _, 73, _, _, _, 76, _, _, _, _, _, _, _], [74, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _]] },
+  // the bandits' camp: drums and a growling bass riff
+  roost: { sd: 0.24, ch: [[40, 47, 52], [40, 47, 55], [43, 50, 55], [38, 45, 54]], drone: 0.16, tw: 'square', tv: 0.06, tl: 2, play: 0.85, to: -12,
+    bass: [0, 3, 6, 8, 11, 14], bw: 'sawtooth', kick: [0, 6, 8], tom: [3, 11, 14], hat: [2, 10],
+    tune: [[64, _, _, 67, _, _, 69, _, 67, _, _, _, 64, _, _, _], [_, _, _, _, 71, _, 69, _, 67, _, 64, _, _, _, _, _], [67, _, _, 71, _, _, 72, _, 71, _, _, _, 67, _, _, _], [66, _, _, _, 62, _, _, _, 64, _, _, _, _, _, _, _]] },
+  // almost nothing: a very low hum, a slow heartbeat, one cold note far overhead
+  crypt: { sd: 0.75, ch: [[26, 33, 39], [27, 33, 38], [26, 32, 39], [25, 33, 37]], drone: 0.75, tw: 'sine', tv: 0.11, tl: 10, play: 0.6, sour: true, to: 12, kick: [0, 3], kv: 0.2,
+    tune: [[74, _, _, _, _, _, _, _, _, _, _, _, 75, _, _, _], [_, _, _, _, _, _, 81, _, _, _, _, _, _, _, _, _], [74, _, _, _, _, _, _, _, 73, _, _, _, _, _, _, _], [_, _, _, _, _, _, _, _, 86, _, _, _, _, _, _, _]] },
+  // the wreckers: a squeezebox jig, drunk and a little wrong
+  rock: { sd: 0.21, ch: [[38, 45, 53], [36, 43, 52], [34, 41, 50], [33, 40, 49]], drone: 0.14, tw: 'sawtooth', tv: 0.07, tl: 2.4, play: 1, shanty: true, kick: [0, 6, 12], kv: 0.3, swell: true,
+    tune: [[69, _, _, 74, _, 76, 77, _, _, 76, _, 74, 72, _, _, _], [67, _, _, 72, _, 74, 76, _, _, 74, _, 72, 69, _, _, _], [70, _, _, 74, _, 77, 79, _, _, 77, _, 74, 70, _, _, _], [69, _, _, 73, _, 76, 74, _, _, _, _, _, _, _, _, _]] },
+  // under a roof: one slow lute, nothing else
+  home: { sd: 0.36, ch: [[38, 45, 53], [41, 48, 57], [36, 43, 52], [33, 40, 52]], drone: 0.1, tw: 'triangle', tv: 0.17, tl: 5, play: 0.8,
+    arp: [0, _, _, _, 1, _, _, _, 2, _, _, _, 1, _, _, _],
+    tune: [[_, _, 74, _, _, _, 72, _, _, _, 69, _, _, _, _, _], [_, _, 72, _, _, _, 69, _, _, _, 65, _, _, _, _, _], [_, _, 67, _, _, _, 72, _, _, _, 76, _, _, _, _, _], [_, _, 73, _, _, _, 69, _, _, _, 64, _, _, _, _, _]] },
 };
 let area = AREAS.heath, areaNext = AREAS.heath, danger = 0, dangerT = 0;
-export function setArea(k) { areaNext = AREAS[k] || AREAS.heath; }
+export function setArea(k) { areaNext = AREAS[k] || AREAS[k.startsWith('h_') ? 'home' : 'heath']; }
 export function setDanger(n) { danger = n; }
 function schedule() {
   if (ac.state !== 'running') return;
   if (nextT < ac.currentTime - 0.3) nextT = ac.currentTime + 0.05;
   dangerT += ((danger > 0 ? 1 : 0) - dangerT) * 0.06;
-  const sd = area.sd * (1 + mood * 0.2) * (1 - dangerT * 0.18);
+  const sd = area.sd * (1 + mood * 0.12) * (1 - dangerT * 0.15);
   while (nextT < ac.currentTime + 0.4) {
-    if (step % 16 === 0 && area !== areaNext) { area = areaNext; melo = 2; }
+    // a new place takes over at the next beat, starting from the top of its own tune
+    if (step % 4 === 0 && area !== areaNext) { area = areaNext; step = 0; }
     playStep(nextT - ac.currentTime, sd); nextT += sd; step++;
   }
   const w = 0.045 + 0.03 * Math.sin(ac.currentTime * 0.23) + 0.02 * Math.sin(ac.currentTime * 0.61);
@@ -101,26 +128,27 @@ function thump(at, v = 0.5, f = 62) {
 function playStep(at, sd) {
   const A = area, bar = Math.floor(step / 16) % 4, b = step % 16, ch = A.ch[bar], m = { bus: musicBus, at };
   if (b === 0) {
-    tone(mtof(ch[0]), sd * 15, { ...m, type: 'sine', v: A.drone, a: sd * 2.4 });
-    tone(mtof(ch[1]), sd * 15, { ...m, type: 'triangle', v: 0.13, a: sd * 4 });
-    tone(mtof(ch[0] - 12), sd * 15, { ...m, type: 'sine', v: A.drone * 0.5, a: sd * 3 });
+    tone(mtof(ch[0]), sd * 16.5, { ...m, type: 'sine', v: A.drone, a: sd * 2.4 });
+    tone(mtof(ch[1]), sd * 16.5, { ...m, type: 'triangle', v: A.drone * 0.22, a: sd * 4 });
+    tone(mtof(ch[0] - 12), sd * 16.5, { ...m, type: 'sine', v: A.drone * 0.5, a: sd * 3 });
     if (A.sour) tone(mtof(ch[0] + 12) * 1.012, sd * 14, { ...m, type: 'sine', v: 0.07, a: sd * 5 });
-    if (A.organ) for (const n of ch) { tone(mtof(n + 12), sd * 15, { ...m, type: 'sine', v: 0.1, a: sd * 2 }); tone(mtof(n + 24), sd * 15, { ...m, type: 'sine', v: 0.035, a: sd * 3 }); }
-    if (A.swell) noiseOn(musicBus, sd * 9, { v: 0.1, f: 420, a: sd * 4, at });
+    if (A.organ) for (const n of ch) { tone(mtof(n + 12), sd * 16.5, { ...m, type: 'sine', v: 0.11, a: sd * 1.2 }); tone(mtof(n + 24), sd * 16.5, { ...m, type: 'sine', v: 0.04, a: sd * 2 }); tone(mtof(n + 12) * 1.004, sd * 16.5, { ...m, type: 'triangle', v: 0.03, a: sd * 2 }); }
+    if (A.swell) noiseOn(musicBus, sd * 9, { v: 0.05, f: 420, a: sd * 4, at });
   }
-  if (b === 8) tone(mtof(ch[2]), sd * 7, { ...m, type: 'sine', v: 0.2, a: sd * 2 });
-  // a plucked lute figure for the village; a squeezebox pulse for the wreckers
-  if (A.lute && b % 2 === 0) tone(mtof(ch[[0, 2, 1, 2, 0, 1, 2, 1][b / 2]] + 12), sd * 3, { ...m, type: 'triangle', v: b % 8 === 0 ? 0.2 : 0.11, a: 0.004 });
-  if (A.shanty && (b % 6 === 0 || b % 6 === 4)) for (const n of ch.slice(1)) tone(mtof(n + 12), sd * 1.6, { ...m, type: 'sawtooth', v: 0.035, a: 0.03 });
+  if (b === 8 && A.drone > 0.3) tone(mtof(ch[2]), sd * 7, { ...m, type: 'sine', v: 0.16, a: sd * 2 });
+  if (A.arp && A.arp[b] !== _ || (A.arp && b === 0)) tone(mtof(ch[A.arp[b]] + 12), sd * 3, { ...m, type: 'triangle', v: b % 8 === 0 ? 0.2 : 0.11, a: 0.004 });
+  if (A.bass && A.bass.includes(b)) tone(mtof(ch[0] + (b % 8 === 6 ? 7 : 0)), sd * 1.7, { ...m, type: A.bw, v: A.bw === 'sawtooth' ? 0.1 : 0.2, a: 0.008 });
+  if (A.shanty && (b % 6 === 0 || b % 6 === 3)) for (const n of ch.slice(1)) tone(mtof(n + 12), sd * 1.5, { ...m, type: 'sawtooth', v: 0.035, a: 0.03 });
   if (A.knock && (b === 6 || b === 14) && Math.random() < 0.5) tone(mtof(ch[0] + 24), 0.09, { ...m, type: 'square', v: 0.05, a: 0.002 });
-  if (A.drum) { if (b % 8 === 0) thump(at, 0.45); if (b % 8 === 3 || b % 8 === 6) thump(at, 0.22, 90); }
+  if (A.kick && A.kick.includes(b)) thump(at, A.kv || 0.4);
+  if (A.tom && A.tom.includes(b)) thump(at, 0.2, 92);
+  if (A.hat && A.hat.includes(b)) noiseOn(musicBus, 0.05, { v: 0.045, f: 5500, type: 'highpass', at });
   // when steel is out, a war drum joins whatever is playing
   if (dangerT > 0.25) { if (b % 4 === 0) thump(at, 0.55 * dangerT, 55); if (b % 8 === 6 || b % 16 === 11) thump(at, 0.3 * dangerT, 82); if (b % 2 === 1) noiseOn(musicBus, 0.04, { v: 0.05 * dangerT, f: 5000, type: 'highpass', at }); }
-  const [wave, chance, oct] = A.mel;
-  if (b % 4 === 0 && Math.random() < chance - mood * 0.2) {
-    melo = Math.max(0, Math.min(A.sc.length - 1, melo + [-2, -1, -1, 1, 1, 2][Math.floor(Math.random() * 6)]));
-    tone(mtof(A.sc[melo] + oct), sd * 4, { ...m, type: wave, v: wave === 'square' ? 0.07 : 0.2, a: 0.01 });
-    if (Math.random() < 0.3) tone(mtof(A.sc[melo] + oct - 12), sd * 5, { ...m, type: 'triangle', v: 0.12, a: 0.01, at: at + sd * 2 });
+  const note = A.tune[bar][b];
+  if (note && Math.random() < A.play - mood * 0.15) {
+    tone(mtof(note + (A.to || 0)), sd * A.tl, { ...m, type: A.tw, v: A.tv, a: A.ta || 0.012 });
+    if (A.tw === 'sine') tone(mtof(note + (A.to || 0) + 12), sd * A.tl * 0.6, { ...m, type: 'sine', v: A.tv * 0.25, a: 0.02 });
   }
 }
 function noiseOn(bus, dur, { v = 0.2, f = 1000, q = 1, type = 'lowpass', at = 0, f2 = 0, a = 0.005 } = {}) {
@@ -159,18 +187,20 @@ const NAT = {
 // what you might hear where, and how often (events per minute): [sound, day, night]
 const BIOME = {
   shore: [['wave', 9, 9], ['gull', 3, 0], ['gust', 2, 3], ['creak', 1, 1]],
-  heath: [['bird', 7, 0], ['crow', 3, 0.5], ['cricket', 0, 14], ['owl', 0, 2], ['gust', 2, 3], ['howl', 0, 0.7]],
+  heath: [['bird', 7, 0], ['crow', 3, 0.5], ['cricket', 0, 14], ['owl', 0, 2], ['howl', 0, 0.7]],
   wood: [['bird', 9, 0], ['crow', 2, 0.3], ['owl', 0, 3.5], ['howl', 0.2, 1.5], ['creak', 2, 2], ['cricket', 0, 6]],
   village: [['hammer', 4, 0], ['hen', 5, 0], ['murmur', 6, 1], ['bird', 3, 0], ['cricket', 0, 10], ['creak', 1, 1]],
-  fen: [['frog', 8, 12], ['bubble', 10, 10], ['crow', 2, 0], ['cricket', 0, 5], ['gust', 2, 3]],
-  chapel: [['crow', 4, 0.5], ['gust', 3, 4], ['bubble', 3, 3], ['creak', 1, 2], ['owl', 0, 2]],
+  fen: [['frog', 8, 12], ['bubble', 10, 10], ['crow', 2, 0], ['cricket', 0, 5]],
+  chapel: [['crow', 4, 0.5], ['bubble', 3, 3], ['creak', 1, 2], ['owl', 0, 2]],
   roost: [['crow', 6, 1], ['murmur', 4, 2], ['bird', 3, 0], ['owl', 0, 2]],
   crypt: [['drip', 9, 9], ['rumble', 1.2, 1.2], ['creak', 0.6, 0.6]],
   rock: [['wave', 11, 11], ['gull', 7, 1], ['gust', 4, 5], ['creak', 2, 2]],
 };
 export function ambience(region, night, dt, fireNear) {
   if (!ac || ac.state !== 'running') return;
-  windMul = region === 'crypt' ? 0.25 : region === 'rock' || region === 'shore' ? 1.5 : region === 'village' ? 0.7 : 1;
+  if (region.startsWith('h_')) { windMul = 0.12; if (Math.random() < dt * 0.05) NAT.creak(); if (fireNear > 0 && Math.random() < dt * 9 * fireNear) NAT.crackle(); return; }
+  // the hiss of surf belongs to the coast; inland the air is nearly still
+  windMul = region === 'rock' || region === 'shore' ? 1.3 : region === 'heath' ? 0.4 : region === 'crypt' ? 0.1 : 0.22;
   for (const [k, day, dark] of BIOME[region] || BIOME.heath) { const rate = day + (dark - day) * night; if (Math.random() < rate / 60 * dt) NAT[k](); }
   if (fireNear > 0 && Math.random() < dt * 9 * fireNear) NAT.crackle();
 }
