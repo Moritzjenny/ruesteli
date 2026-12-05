@@ -2,6 +2,7 @@
 
 import { input } from './input.js';
 import * as audio from './audio.js';
+import { voice } from './voice.js';
 import { drawText, textWidth, wrap } from './font.js';
 import * as art from './art.js';
 import * as world from './world.js';
@@ -132,6 +133,8 @@ const A = {
   },
   learn(perk, cost) { G.p.lp -= cost; G.p.perks[perk] = 1; if (perk === 'oath') G.p.hp = maxHp(); toast(`LEARNED: ${PERKS[perk].name}`, GOLD); audio.sfx.level(); },
   end() { pendingEnd = true; },
+  // a unique creature leaves the world without a fight
+  vanish(id) { const a = actors.find((o) => o.id === id && !o.dead); G.dead[id] = 1; if (a) { a.dead = true; a.state = 'dead'; a.t = 2.2; audio.sfx.splash(); burst(a.x, a.y - 8, 30, { sp: 35, life: 1.8, c: ['#7fb8c8', '#cfe8ee'], up: -20 }); } },
 };
 
 // ---------------------------------------------------------------- actors
@@ -157,6 +160,7 @@ function populate(keepUnique) {
     if (kind === 'wight' && G.f.wight) continue;
     const a = spawn(kind, px(tx), py(ty), { id, night: flag === 'night' });
     if (id && NPCS[id]) a.npc = id;
+    if (id === 'halvard') { a.hp = a.maxhp = 130; a.def = { ...a.def, name: 'Halvard', dmg: 19, xp: 60 }; }
   }
   if (!keepUnique) for (const id in NPCS) {
     const n = NPCS[id];
@@ -168,6 +172,7 @@ function populate(keepUnique) {
 function hostile(a) {
   if (a.dead || a.isNpc) return false;
   if (a.kind === 'wight') return !!G.f.wightWar;
+  if (a.id === 'halvard') return !!G.f.halvardWar;
   if (a.team === 'bandit') return !!G.f.banditWar || (a.id === 'varga' && G.f.duel === 'on');
   if (a.night && a.state === 'idle' && (!isNight() || G.f.wight)) return false;
   return true;
@@ -282,7 +287,8 @@ function pagesOf(lines) {
   const out = [];
   for (const [who, text] of lines) {
     const ls = wrap(text, DW);
-    for (let i = 0; i < ls.length; i += 3) out.push({ name: who === 'me' ? 'You' : who, lines: ls.slice(i, i + 3) });
+    const name = who === 'me' ? 'You' : who;
+    for (let i = 0; i < ls.length; i += 3) out.push({ name, lines: ls.slice(i, i + 3), speak: i === 0 ? text : null });
   }
   return out;
 }
@@ -302,7 +308,8 @@ function showTopics() {
   dlg.options = [...ts.map((tp) => ({ label: tp.label, tp })), { label: '[Leave]', leave: true }];
   dlg.sel = 0; dlg.pages = [];
 }
-function play(lines, after) { dlg.pages = pagesOf(lines); dlg.pi = 0; dlg.chars = 0; dlg.options = null; dlg.after = after; }
+function play(lines, after) { dlg.pages = pagesOf(lines); dlg.pi = 0; dlg.chars = 0; dlg.options = null; dlg.after = after; speakPage(); }
+function speakPage() { const pg = dlg?.pages[dlg.pi]; if (pg) { dlg.blip = 0; if (pg.speak) voice.say(pg.name, pg.speak); } }
 function choose(o) {
   if (o.leave) return closeDialog();
   const tp = o.tp;
@@ -310,7 +317,7 @@ function choose(o) {
   play(typeof tp.say === 'function' ? tp.say(G, A) : tp.say, () => { tp.then?.(G, A); if (!dlg) return; if (tp.end) closeDialog(); else showTopics(); });
 }
 function closeDialog() {
-  dlg = null; mode = 'play';
+  dlg = null; mode = 'play'; voice.hush();
   if (pendingEnd) { pendingEnd = false; showEnding(); }
   save();
 }
@@ -330,12 +337,13 @@ function updateDialog(dt) {
     return;
   }
   const page = dlg.pages[dlg.pi], len = page.lines.join(' ').length;
-  dlg.chars += dt * 90;
-  if (input.hit('back')) { dlg.pi = dlg.pages.length; dlg.after(); return; }
+  dlg.chars += dt * (voice.mode === 'speak' ? 45 : 90);
+  if (voice.mumbling && page.name && dlg.chars < len && dlg.chars >= dlg.blip) { dlg.blip = dlg.chars + 3; audio.sfx.blip(voice.pitchOf(page.name)); }
+  if (input.hit('back')) { voice.hush(); dlg.pi = dlg.pages.length; dlg.after(); return; }
   if (!ok) return;
   if (dlg.chars < len) dlg.chars = len;
-  else if (++dlg.pi >= dlg.pages.length) dlg.after();
-  else dlg.chars = 0;
+  else if (++dlg.pi >= dlg.pages.length) { voice.hush(); dlg.after(); }
+  else { dlg.chars = 0; speakPage(); }
 }
 
 function rest(h) {
@@ -376,11 +384,11 @@ function startAttack() {
     if (d < bd && Math.abs(angDiff(Math.atan2(a.y - P.y, a.x - P.x), ang)) < 1.5) { bd = d; best = a; }
   }
   if (best && hostile(best)) ang = Math.atan2(best.y - P.y, best.x - P.x);
-  const maxCombo = G.p.perks.heavy ? 3 : 2;
-  if (P.comboT <= 0 || P.combo >= maxCombo) P.combo = 0;
-  const heavy = G.p.perks.heavy && P.combo === 2;
+  // combo: each swing chained in rhythm hits harder; with Heavy Hand every third is a crushing blow
+  if (P.comboT <= 0) P.combo = 0;
+  const heavy = !!G.p.perks.heavy && P.combo % 3 === 2;
   P.aim = ang;
-  P.atk = { t: 0, dur: heavy ? 0.42 : 0.27, hit: false, heavy, side: P.combo % 2 ? -1 : 1, ang };
+  P.atk = { t: 0, dur: heavy ? 0.42 : 0.27, hit: false, heavy, side: P.combo % 2 ? -1 : 1, ang, mult: 1 + Math.min(P.combo, 3) * 0.15 };
   P.combo++; P.queue = false;
   P.st -= heavy ? 18 : 11; P.stDelay = 0.55;
   audio.sfx[heavy ? 'heavy' : 'swing']();
@@ -393,13 +401,14 @@ function playerStrike() {
     const d = Math.hypot(a.x - P.x, a.y - P.y);
     if (d > reach + (a.def.r || 5) + (a.def.boss ? 4 : 0)) continue;
     if (d > 8 && Math.abs(angDiff(Math.atan2(a.y - P.y, a.x - P.x), at.ang)) > 1.3) continue;
-    hitActor(a, Math.round(damage() * (at.heavy ? 1.9 : 1) * rand(0.9, 1.1)), at.ang, at.heavy);
+    hitActor(a, Math.round(damage() * at.mult * (at.heavy ? 1.7 : 1) * rand(0.9, 1.1)), at.ang, at.heavy);
     any = true;
   }
   if (any) { hitstop = at.heavy ? 0.1 : 0.055; shake = Math.max(shake, at.heavy ? 5 : 2.5); }
 }
 function hitActor(a, dmg, ang, heavy) {
   if (a.team === 'bandit' && !hostile(a)) { G.f.banditWar = 1; G.f.duel = G.f.duel === 'won' ? 'won' : null; toast('THE CROWS DRAW STEEL', BLOOD); }
+  if (a.id === 'halvard' && !G.f.halvardWar) { G.f.halvardWar = 1; audio.sfx.moan(); }
   if (a.kind === 'wight' && !G.f.wightWar) { G.f.wightWar = 1; G.f.met_wight = 1; audio.sfx.wail(); }
   a.hp -= dmg; a.flash = 0.12;
   const kb = (heavy ? 190 : 120) * (a.def.boss ? 0.3 : 1);
@@ -428,7 +437,8 @@ function kill(a) {
   if (a.kind === 'wolf' && roll < 0.75) A.give('pelt');
   if (a.kind === 'bandit' || a.kind === 'archer') A.give('gold', Math.floor(rand(5, 14)));
   if (a.kind === 'skeleton' && roll < 0.6) A.give('gold', Math.floor(rand(3, 9)));
-  if (a.kind === 'drowned') { if (roll < 0.3) A.give('herb'); else if (roll < 0.6) A.give('gold', Math.floor(rand(2, 7))); }
+  if (a.id === 'halvard') { G.f.halvard = 'slain'; A.give('charm'); if (G.q.brother) A.journal('brother', 'I cut Halvard down on the islet and took the tin charm from his throat. Jorun should have it.'); }
+  else if (a.kind === 'drowned') { if (roll < 0.3) A.give('herb'); else if (roll < 0.6) A.give('gold', Math.floor(rand(2, 7))); }
   if (a.kind === 'varga') { A.give('gold', 40); if (!A.has('key')) A.give('key'); toast('THE CROWS\' CHEST IS UNGUARDED NOW', DIM); }
   if (a.kind === 'wight') {
     G.f.wight = 'slain'; shake = 8; audio.sfx.wail(); A.give('oathblade');
@@ -500,9 +510,19 @@ function updatePlayer(dt) {
     at.t += dt;
     if (!at.hit && at.t >= at.dur * 0.3) { at.hit = true; playerStrike(); }
     if (at.t < at.dur * 0.4) tryMove(P, Math.cos(at.ang) * 34 * dt, Math.sin(at.ang) * 34 * dt);
-    if (input.hit('act') && at.t > 0.08) P.queue = true;
-    if (at.t >= at.dur) { P.atk = null; P.comboT = 0.45; if (P.queue) startAttack(); }
+    // rhythm: the next blow must be asked for as this one lands, not before. Mashing breaks the combo.
+    const open = at.dur * 0.55;
+    if (!at.glint && at.t >= open) { at.glint = true; audio.sfx.tick(); }
+    if (input.hit('act')) { if (at.t < open) at.early = true; else if (!at.early) P.queue = true; }
+    if (at.t >= at.dur) {
+      P.atk = null;
+      if (at.early) {
+        P.combo = 0; P.comboT = 0; P.lock = 0.5; P.queue = false; stFlash = 0.3; audio.sfx.deny();
+        floater('TOO HASTY', P.x, P.y - 22, '#c9a84a');
+      } else { P.comboT = 0.3; if (P.queue) startAttack(); }
+    }
   }
+  P.lock = Math.max(0, (P.lock || 0) - dt);
   if (!P.atk) {
     const wantBlock = input.held('block') && P.st > 0;
     if (wantBlock && !P.blocking) P.blockT = 0;
@@ -516,7 +536,7 @@ function updatePlayer(dt) {
       P.walkT += dt;
       if (bog && Math.random() < dt * 6) { burst(P.x, P.y, 2, { sp: 20, life: 0.4, c: '#5a6e62', up: -20, g: 120 }); if (Math.random() < 0.3) audio.sfx.splash(); }
     } else P.walkT = 0;
-    if (input.hit('act')) startAttack();
+    if (input.hit('act')) { if (P.lock > 0) P.lock = Math.min(0.6, P.lock + 0.12); else startAttack(); }
     else if (input.hit('roll')) {
       const cost = G.p.perks.wolfstep ? 13 : 20;
       if (P.st >= cost) {
@@ -551,7 +571,7 @@ function updateActor(a, dt) {
   };
   switch (a.state) {
     case 'idle':
-      if (d < def.aggro && !P.dead) { a.state = 'chase'; a.alert = 0.7; audio.sfx[a.kind === 'wolf' ? 'growl' : a.kind === 'drowned' ? 'moan' : a.kind === 'skeleton' ? 'rattle' : 'select'](); }
+      if (d < def.aggro * (a.kind === 'drowned' && G.p.perks.charm ? 0.5 : 1) && !P.dead) { a.state = 'chase'; a.alert = 0.7; audio.sfx[a.kind === 'wolf' ? 'growl' : a.kind === 'drowned' ? 'moan' : a.kind === 'skeleton' ? 'rattle' : 'select'](); }
       break;
     case 'chase': {
       a.ang = Math.atan2(dy, dx);
@@ -698,7 +718,8 @@ function startGame(fresh) {
 function update(dt) {
   t += dt;
   input.poll();
-  if (input.hit('mute')) audio.toggleMute();
+  if (input.hit('mute') && audio.toggleMute()) voice.hush();
+  if (input.hit('voice')) toast('VOICES: ' + { speak: 'SPOKEN', mumble: 'MUMBLED', off: 'OFF' }[voice.cycle()], GOLD);
   if (fade) {
     const before = fade.t; fade.t += dt;
     if (before < 0.4 && fade.t >= 0.4) fade.mid();
@@ -855,6 +876,11 @@ function drawPlayer(cx, cy) {
       const a0 = at.ang - at.side * sw, cur = a0 + at.side * sw * 2 * e, L = len + (at.heavy ? 3 : 0);
       slash(x, y - 7, cur - at.side * Math.min(1.6, sw * 2 * e), cur, L + 1, (1 - at.t / at.dur) * 0.9, at.heavy ? '255,216,112' : weapon().cold ? '160,240,255' : '255,255,255');
       blade(x, y - 7, cur, L, bladeCol());
+      const gl = at.t - at.dur * 0.55;
+      if (gl >= 0 && gl < 0.1 && !at.early) {
+        const gx = Math.round(x + Math.cos(cur) * L), gy = Math.round(y - 7 + Math.sin(cur) * L);
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(gx - 2, gy, 5, 1); ctx.fillRect(gx, gy - 2, 1, 5);
+      }
     } else if (P.blocking) blade(x + Math.round(Math.cos(P.aim) * 3), y - 7 + Math.round(Math.sin(P.aim) * 3), P.aim + 1.35, len * 0.8, bladeCol());
     else blade(x + (dir === 'left' ? -3 : 3), y - 6, dir === 'left' ? 2.2 : 0.95, len * 0.75, bladeCol());
   };
@@ -1021,8 +1047,8 @@ function drawHUD(cx, cy) {
   });
   if (hintT > 0 && mode === 'play' && !IS_TOUCH && !bossRef) {
     ctx.globalAlpha = clamp(hintT, 0, 1);
-    drawText(ctx, 'WASD MOVE · SPACE ATTACK · K ROLL · L BLOCK', W / 2, H - 20, BONE, { align: 'center', outline: art.INK });
-    drawText(ctx, 'E USE/TALK · Q HEAL · TAB CHARACTER & JOURNAL', W / 2, H - 11, BONE, { align: 'center', outline: art.INK });
+    drawText(ctx, 'WASD MOVE · SPACE ATTACK IN RHYTHM · K ROLL · L BLOCK', W / 2, H - 20, BONE, { align: 'center', outline: art.INK });
+    drawText(ctx, 'E USE/TALK · Q HEAL · TAB CHARACTER & JOURNAL · V VOICES', W / 2, H - 11, BONE, { align: 'center', outline: art.INK });
     ctx.globalAlpha = 1;
   }
 }
@@ -1129,7 +1155,7 @@ function drawTitle() {
     if (blink()) drawText(ctx, IS_TOUCH ? 'TAP TO CONTINUE' : 'SPACE: CONTINUE', W / 2, 112, '#ffffff', { align: 'center', outline: art.INK });
     if (!IS_TOUCH) drawText(ctx, 'N: NEW GAME', W / 2, 123, DIM, { align: 'center', outline: art.INK });
   } else if (blink()) drawText(ctx, IS_TOUCH ? 'TAP TO BEGIN' : 'PRESS SPACE TO BEGIN', W / 2, 114, '#ffffff', { align: 'center', outline: art.INK });
-  if (!IS_TOUCH) drawText(ctx, 'KEYBOARD OR GAMEPAD · NO MOUSE NEEDED · M MUTES', W / 2, H - 12, DIM, { align: 'center', outline: art.INK });
+  if (!IS_TOUCH) drawText(ctx, 'KEYBOARD OR GAMEPAD · NO MOUSE NEEDED · M MUTES · V VOICES', W / 2, H - 12, DIM, { align: 'center', outline: art.INK });
 }
 
 // ---------------------------------------------------------------- boot

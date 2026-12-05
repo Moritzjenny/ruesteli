@@ -131,6 +131,8 @@ export const sfx = {
   coin() { tone(1319, 0.06, { v: 0.07 }); tone(1760, 0.2, { v: 0.07, at: 0.06 }); },
   select() { tone(520, 0.04, { v: 0.05, type: 'triangle' }); },
   open() { tone(300, 0.08, { type: 'triangle', v: 0.16 }); tone(450, 0.14, { type: 'triangle', v: 0.14, at: 0.07 }); },
+  tick() { tone(1500, 0.035, { v: 0.045, type: 'triangle' }); },
+  blip(f) { tone(f * (0.9 + Math.random() * 0.25), 0.05, { v: 0.07, type: 'triangle' }); },
   deny() { tone(150, 0.16, { v: 0.1, slide: -40 }); },
   drink() { for (let i = 0; i < 3; i++) tone(300 + i * 60, 0.08, { v: 0.1, type: 'sine', at: i * 0.1, slide: 80 }); },
   journal() { noise(0.2, { v: 0.12, f: 3000, type: 'bandpass', q: 1, f2: 1500 }); tone(587, 0.3, { v: 0.08, type: 'triangle', at: 0.1 }); },

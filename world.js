@@ -207,7 +207,7 @@ export const spawns = [
   ['wolf', 55, 30], ['wolf', 57, 33], ['wolf', 70, 28], ['wolf', 72, 31], ['wolf', 68, 26], ['wolf', 50, 17], ['wolf', 47, 14],
   ['wolf', 80, 44], ['wolf', 83, 46],
   ['drowned', 53, 66], ['drowned', 57, 70], ['drowned', 64, 72], ['drowned', 68, 62], ['drowned', 84, 70],
-  ['drowned', 85, 66], ['drowned', 60, 76], ['drowned', 77, 78], ['drowned', 82, 76],
+  ['drowned', 85, 65, 'halvard'], ['drowned', 60, 76], ['drowned', 77, 78], ['drowned', 82, 76],
   ['skeleton', 67, 71, null, 'night'], ['skeleton', 81, 71, null, 'night'], ['skeleton', 74, 76, null, 'night'],
   ['bandit', 24, 21, 'sentry'], ['bandit', 21, 16, 'crow1'], ['bandit', 27, 15, 'crow2'], ['bandit', 22, 19, 'crow3'],
   ['archer', 27, 12, 'crow4'], ['varga', 24, 14, 'varga'],
