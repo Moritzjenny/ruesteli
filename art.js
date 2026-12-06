@@ -476,6 +476,9 @@ Object.assign(LOOKS, {
   wat: { armor: 'leather', tabard: true, helmStyle: 'kettle', beard: '#6a5038', head: 'helm', skin: '#c89a78', tunic: '#6a2a2a', trim: '#8a8f98', legs: '#3d3d46', boots: '#2a2226' },
   edda: { head: 'hair', hair: '#8a5a3a', skin: '#c8a088', tunic: '#3a4a5a', trim: '#8a8f98', legs: '#33383e', boots: '#2a2226' },
   corm: { beard: '#8a8a8a', head: 'hood', hair: '#33383e', skin: '#a88a78', tunic: '#33383e', trim: '#22262a', robe: true },
+  pell: { head: 'hair', hair: '#c8a050', skin: '#d8a888', tunic: '#3a4a5a', trim: '#8a8f98', legs: '#33383e', boots: '#2a2226' },
+  steward: { beard: '#8a9a94', head: 'hair', hair: '#8a9a94', skin: '#6f8f7a', eye: '#0c1410', tunic: '#2a2a44', trim: '#7a8a3e', robe: true },
+  kingB: { beard: '#5a7a6a', head: 'hair', hair: '#3a5a4e', skin: '#7f9f8a', eye: '#9ff4ff', tunic: '#2a2440', trim: '#b8962e', robe: true },
   sentryw: { head: 'hair', hair: '#2a1e1a', skin: '#b88a6a', tunic: '#4a4238', trim: '#6a1e22', legs: '#33302c', boots: '#221c1c' },
 });
 

@@ -1,4 +1,4 @@
-// Rüesteli – a dark little action RPG. Engine: combat, actors, dialogue, quests, UI.
+// Ruesteli – a dark little action RPG. Engine: combat, actors, dialogue, quests, UI.
 
 import { input } from './input.js';
 import * as audio from './audio.js';
@@ -6,7 +6,10 @@ import { voice } from './voice.js';
 import { drawText, textWidth, wrap } from './font.js';
 import * as art from './art.js';
 import * as world from './world.js';
-import { ITEMS, PERKS, QUESTS, NPCS, STATUE_TEXT, BRAZIER_ORDER, TRADES, RECIPES, RANKS, RANK_AT, BUFFS } from './story.js';
+import './art2.js';
+import { ITEMS, PERKS, TRADES, RECIPES, RANKS, RANK_AT, BUFFS, FACTIONS, SKILLS, CATS, worth } from './data.js';
+import { NPCS, QUESTS, CH, ORDER, headOf, snowOf, ENDINGS, SHUN, GREET, THINGS, CHESTS, EXTRA, ONKILL, WATCH, GATE, FIRES, STATIONS, LOOT, PURSE, HLOCK, HLOOT, isUndead, nightPlan, rankOf, rankName } from './story.js';
+import { STATUE_TEXT, BRAZIER_ORDER } from './quests.js';
 
 const W = 480, H = 270, TS = 16;
 const IS_TOUCH = matchMedia('(pointer: coarse)').matches;
@@ -54,8 +57,8 @@ const MON = {
   cutthroat: { name: 'Cutthroat', look: 'cutthroat', hp: 50, dmg: 13, spd: 62, range: 19, wind: 0.32, rec: 0.45, aggro: 98, xp: 26, blade: 8, combo: 2, dodge: 0.5, moves: [['dash', 36, 100, 2], ['swing', 0, 19, 2]] },
   poacher: { name: 'Poacher', look: 'poacher', hp: 36, dmg: 12, spd: 48, keep: 74, wind: 0.75, rec: 0.9, aggro: 136, xp: 24, style: 'ranged', moves: [['shot', 36, 128, 2], ['volley', 36, 110, 1]] },
   varga: { name: 'Varga, the Crow', look: 'varga', hp: 230, dmg: 19, spd: 58, range: 23, wind: 0.34, rec: 0.5, aggro: 120, xp: 110, blade: 13, boss: true, team: 'bandit', guard: 3, combo: 3, dodge: 0.5, moves: [['dash', 56, 112, 2], ['swing', 0, 23, 4], ['spin', 0, 26, 1]] },
-  drowned: { name: 'Drowned', look: 'drowned', hp: 84, dmg: 19, spd: 30, range: 21, wind: 0.66, rec: 0.9, aggro: 80, xp: 22, blade: 0, blood: '#3f6a55', tough: true, pool: 'poison', moves: [['grab', 0, 22, 3], ['slam', 14, 46, 2], ['spit', 48, 104, 1.2]] },
-  ghoul: { name: 'Ghoul', look: 'ghoul', hp: 60, dmg: 16, spd: 66, range: 19, wind: 0.3, rec: 0.5, aggro: 124, xp: 28, combo: 2, dodge: 0.3, blood: '#5a2a2c', moves: [['grab', 0, 21, 2], ['swing', 0, 19, 3], ['leap', 56, 104, 0.8]] },
+  drowned: { name: 'Drowned', look: 'drowned', hp: 84, dmg: 19, spd: 30, range: 21, wind: 0.66, rec: 0.9, aggro: 80, xp: 22, blade: 0, blood: '#3f6a55', claw: '143,176,154', tough: true, combo: 2, lurch: 150, moves: [['grab', 0, 22, 3], ['swing', 0, 20, 3], ['lurch', 26, 52, 2]] },
+  ghoul: { name: 'Ghoul', look: 'ghoul', hp: 60, dmg: 16, spd: 66, range: 19, wind: 0.3, rec: 0.5, aggro: 124, xp: 28, combo: 2, dodge: 0.3, blood: '#5a2a2c', claw: '200,192,176', moves: [['grab', 0, 21, 2], ['swing', 0, 19, 3], ['leap', 56, 104, 0.8]] },
   skeleton: { name: 'Risen', look: 'skeleton', hp: 52, dmg: 15, spd: 50, range: 21, wind: 0.4, rec: 0.7, aggro: 110, xp: 24, blade: 11, blood: '#cfc8b4', combo: 3 },
   bonebow: { name: 'Risen archer', look: 'bonebow', hp: 36, dmg: 12, spd: 42, keep: 78, wind: 0.8, rec: 1.0, aggro: 140, xp: 26, blood: '#cfc8b4', style: 'ranged', moves: [['volley', 36, 132, 1], ['shot', 36, 132, 2]] },
   knight: { name: 'Sworn knight', look: 'knight', hp: 120, dmg: 20, spd: 36, range: 23, wind: 0.5, rec: 0.7, aggro: 104, xp: 46, blade: 13, guard: 4, tough: true, combo: 2, blood: '#cfc8b4', moves: [['swing', 0, 22, 3], ['spin', 0, 27, 1]] },
@@ -68,7 +71,25 @@ const MON = {
   // bosses
   carrow: { name: 'Mother Carrow', look: 'carrow', hp: 430, dmg: 22, spd: 54, range: 24, wind: 0.4, rec: 0.55, aggro: 160, xp: 300, blade: 15, boss: true, team: 'wrecker', combo: 3, dodge: 0.5, summon: 'gull', moves: [['hook', 50, 142, 3], ['swing', 0, 24, 4], ['spin', 0, 28, 1], ['summon', 0, 220, 1], ['volley', 60, 150, 1]] },
   wight: { name: 'Sir Aldric, the Sworn', hp: 480, dmg: 25, spd: 40, range: 30, wind: 0.6, rec: 0.7, aggro: 200, xp: 250, blade: 19, boss: true, blood: '#7fd8e8', arc: 1.7, combo: 2, toll: 50, summon: 'skeleton', moves: [['swing', 0, 28, 4], ['toll', 0, 50, 1.5], ['summon', 0, 220, 0.6]] },
+  // the court of Mourn
+  steward: { name: 'Osric, Steward of Mourn', look: 'steward', hp: 300, dmg: 20, spd: 48, wind: 0.55, rec: 0.7, aggro: 140, xp: 180, boss: true, mini: true, style: 'skirmish', keep: 78, pool: 'poison', summon: 'drowned', blood: '#3f6a55', glow: '120,220,160', moves: [['orb', 30, 150, 3], ['blink', 0, 70, 2], ['summon', 0, 220, 1.2], ['spit', 40, 120, 2]] },
+  king: { name: 'The King Below', look: 'kingB', scale: 1.6, hp: 760, dmg: 28, spd: 46, range: 31, wind: 0.6, rec: 0.65, aggro: 220, xp: 600, blade: 18, boss: true, blood: '#3f8a7a', glow: '90,230,190', arc: 1.6, r: 8, combo: 2, toll: 54, summon: 'drowned', moves: [['swing', 0, 30, 4], ['spin', 0, 34, 1.5], ['slam', 26, 110, 2.5], ['toll', 0, 54, 1.5], ['orb', 60, 170, 1.5], ['summon', 0, 220, 0.8]] },
 };
+// the High Valley's own names for them, and its own dead
+const RENAME = { spider: 'Bannwald spider', toad: 'Lake toad', wisp: 'Irrlicht', gull: 'Chough', crab: 'Stone-back', bandit: 'Toll-man', archer: 'Toll-man archer', drowned: 'Belled', ghoul: 'Frostbitten', skeleton: 'Old dead',
+  bonebow: 'Belled hunter', knight: 'Frozen landsknecht', ox: 'The Steer', bosun: 'The Overseer', carrow: 'Kathrin, the Dairymaid', wight: 'Brother Fintan, the Ringer', king: 'The Senn', nettle: 'The Lake-Wife' };
+for (const k in RENAME) MON[k].name = RENAME[k];
+Object.assign(MON.drowned, { look: 'belled', blood: '#8fc0d8', claw: '170,200,220', bell: true });
+Object.assign(MON.ghoul, { look: 'frostbit', blood: '#b8dcec' });
+Object.assign(MON.bonebow, { look: 'icehunter', blood: '#b8dcec', bell: true });
+Object.assign(MON.knight, { look: 'icelands', blood: '#b8dcec', bell: true });
+Object.assign(MON.bosun, { look: 'overseer', team: 'mon', blood: '#8fc0d8', bell: true, summon: 'drowned', moves: [['slam', 22, 86, 2], ['swing', 0, 26, 3], ['summon', 0, 220, 1], ['spin', 0, 30, 1]] });
+Object.assign(MON.carrow, { look: 'maid', team: 'mon', blood: '#b8dcec', glow: '150,220,255', summon: 'wisp', bell: true, moves: [['hook', 50, 142, 3], ['swing', 0, 24, 4], ['spin', 0, 28, 1], ['summon', 0, 220, 1], ['orb', 60, 150, 1.5]] });
+Object.assign(MON.king, { look: 'senn', scale: 1.5, blood: '#b8dcec', glow: '255,220,120', bell: true });
+MON.marshal = { name: 'The Drover', look: 'icelands', scale: 1.35, hp: 340, dmg: 24, spd: 40, range: 26, wind: 0.55, rec: 0.7, aggro: 200, xp: 200, blade: 16, boss: true, mini: true, guard: 4, tough: true, combo: 2, blood: '#b8dcec', vox: 'knight', bell: true, r: 7, moves: [['swing', 0, 25, 3], ['spin', 0, 29, 1], ['slam', 24, 90, 2]] };
+MON.guardsman = { name: 'Hochstadt guard', look: 'guard', hp: 90, dmg: 18, spd: 48, range: 22, wind: 0.42, rec: 0.6, aggro: 110, xp: 40, blade: 12, team: 'guard', guard: 3, combo: 2, vox: 'bandit' };
+MON.vogtB = { name: 'Konrad, Vogt of Kaltbruck', look: 'vogt', hp: 420, dmg: 24, spd: 56, range: 24, wind: 0.36, rec: 0.5, aggro: 160, xp: 300, blade: 14, boss: true, team: 'guard', guard: 3, combo: 3, dodge: 0.5, vox: 'varga', moves: [['dash', 56, 112, 2], ['swing', 0, 24, 4], ['spin', 0, 27, 1]] };
+MON.steward = undefined; delete MON.steward; delete MON.wrecker; delete MON.varga;
 for (const k in MON) { const d = MON[k]; d.team ??= 'mon'; d.blood ??= RED; d.style ??= 'melee'; d.range ??= 18; d.moves ??= [['swing', 0, d.range * 0.9, 1]]; }
 // how long each attack is telegraphed, relative to the creature's own wind-up
 const WK = { grab: 1.35, swing: 1, lunge: 1, lurch: 1.25, dash: 1.1, shot: 1, volley: 1.4, toll: 1.5, slam: 1.6, charge: 1.7, spit: 1, orb: 1.2, leap: 1.1, spin: 1.5, hook: 1.2, summon: 1.6, blink: 0.6 };
@@ -93,22 +114,26 @@ function myFrames() {
   return frames['me:' + k] || (frames['me:' + k] = art.human({ ...art.LOOKS[ITEMS[G.p.armor].look], ...(G.p.head ? ITEMS[G.p.head].wear : {}) }));
 }
 for (const k in art.LOOKS) frames[k] = art.human(art.LOOKS[k]);
-const AREA = { rock: 'Gallows Rock', shore: 'The Drowned Shore', heath: 'The Grey Heath', wood: 'The Wolfwood', village: 'Mournstead', fen: 'The Grey Fen', chapel: 'Saint Ysolde\'s Chapel', roost: 'The Crow\'s Roost', crypt: 'Crypt of the Sworn' };
-const FOG = { rock: 0.4, shore: 0.3, heath: 0.14, wood: 0.26, village: 0.07, fen: 0.62, chapel: 0.5, roost: 0.16, crypt: 0.22 };
-const SAVE_KEY = 'ruesteli-rpg-v1';
+const AREA = { slide: 'The Avalanche', valley: 'The High Valley', village: 'Ruesteli', lowalp: 'The Lower Alp', upalp: 'The Upper Alp', high: 'The Heights', wood: 'The Bannwald', lake: 'The Stillsee', abbey: 'Abbey of Saint Joder',
+  sust: 'The Sust', toll: 'The Devil\'s Bridge', town: 'Kaltbruck', hoch: 'The Hochstadt', camp: 'The Knappen Camp', farms: 'The Lower Farms', firn: 'The Firn', mine: 'The Silver Mine', alp: 'The Schoenalp', crypt: 'Crypt of the Ringers' };
+const FOG = { slide: 0.3, valley: 0.12, village: 0.07, lowalp: 0.16, upalp: 0.3, high: 0.3, wood: 0.28, lake: 0.4, abbey: 0.2, sust: 0.1, toll: 0.2, town: 0.08, hoch: 0.04, camp: 0.14, farms: 0.14, firn: 0.5, mine: 0.12, alp: 0.001, crypt: 0.22 };
+// which music and which air each place has
+const TUNE = { slide: 'shore', valley: 'heath', village: 'village', lowalp: 'heath', upalp: 'shore', high: 'shore', wood: 'wood', lake: 'fen', abbey: 'chapel', sust: 'roost', toll: 'roost', town: 'town', hoch: 'town', camp: 'roost', farms: 'heath', firn: 'rock', mine: 'crypt', alp: 'village', crypt: 'crypt' };
+const SAVE_KEY = 'ruesteli-rpg-v3';
+const chap = () => CH[G.ch] || CH[ORDER[0]];
 
 function newState() {
   return {
-    time: 16.5 * 60, day: 1, weather: 'clear', f: {}, q: {}, qorder: [], taken: {}, dead: {}, seq: [],
+    ch: ORDER[0], time: 15 * 60, day: 1, weather: 'clear', f: {}, q: {}, qorder: [], taken: {}, dead: {}, seq: [], fac: null, rep: { ringers: 0, knappen: 0, saumer: 0 }, seen: {},
     inv: { gold: 0, branch: 1, rags: 1 },
-    p: { lvl: 1, xp: 0, lp: 0, str: 3, vit: 3, end: 3, hp: 80, weapon: 'branch', armor: 'rags', perks: {}, craft: {}, cpts: {} },
+    p: { lvl: 1, xp: 0, lp: 0, str: 3, vit: 3, end: 3, hp: 80, weapon: 'branch', armor: 'rags', perks: {}, craft: {}, cpts: {}, cap: {} },
     rest: { x: px(PL.start[0]), y: py(PL.start[1]) }, pos: null,
   };
 }
 function loadSave() {
   try {
     const s = JSON.parse(localStorage.getItem(SAVE_KEY));
-    if (s && s.p) { const d = newState(); return { ...d, ...s, p: { ...d.p, ...s.p } }; }
+    if (s && s.p && CH[s.ch]) { const d = newState(); return { ...d, ...s, p: { ...d.p, ...s.p }, rep: { ...d.rep, ...s.rep } }; }
   } catch { /* fresh start */ }
   return null;
 }
@@ -125,8 +150,9 @@ const maxSt = () => 70 + G.p.end * 10;
 const weapon = () => ITEMS[G.p.weapon];
 const wcls = () => WCLASS[weapon().cls] || WCLASS.sword;
 const buff = (k) => !!(G.buff && G.buff[k] > 0);
-const damage = () => weapon().dmg * (buff('oil') ? 1.33 : 1) + G.p.str * 1.5;
-const armor = () => ITEMS[G.p.armor].def + (G.p.head ? ITEMS[G.p.head].def : 0) + (G.p.perks.oath ? 1 : 0) + (G.p.perks.ironskin ? 2 : 0) + (buff('bark') ? 4 : 0);
+const damage = () => weapon().dmg * (buff('oil') ? 1.33 : 1) * (buff('warm') ? 1.15 : 1) + G.p.str * 1.5;
+const vsDead = (a) => (G.p.perks.consecrate && isUndead(a.kind) ? 1.25 : 1);
+const armor = () => ITEMS[G.p.armor].def + (G.p.head ? ITEMS[G.p.head].def : 0) + (G.p.perks.oath ? 1 : 0) + (G.p.perks.ironskin ? 2 : 0) + (G.p.perks.bulwark ? 3 : 0) + (buff('bark') ? 4 : 0);
 const xpNeed = (l = G.p.lvl) => Math.round(40 * Math.pow(l, 1.6));
 const hour = () => Math.floor(G.time / 60) % 24;
 const isNight = () => hour() >= 21 || hour() < 5;
@@ -137,9 +163,11 @@ const P = { x: 0, y: 0, aim: Math.PI / 2, st: 100, stDelay: 0, atk: null, combo:
 let actors = [], things = [], particles = [], floaters = [], arrows = [], toasts = [], zones = [];
 const cam = { x: 0, y: 0 };
 let mode = 'title', t = 0, hitstop = 0, shake = 0, fade = null, saveT = 0, stFlash = 0, hintT = 0;
-let dlg = null, menu = null, card = null, pendingEnd = false, pendingCraft = null, craft = null;
-let region = '', regionT = 0, areaShow = 0, fogAmt = 0.3, lastHour = -1, gatesOpen = null, bossRef = null;
-const wisps = Array.from({ length: 14 }, (_, i) => ({ x: rand(36, 92) * TS, y: rand(62, 78) * TS, ph: i * 1.7 }));
+let dlg = null, menu = null, card = null, pendingEnd = false, pendingCraft = null, craft = null, shop = null, pause = null, pendingSiege = false, siege = null, watchT = 0, skillCd = 0, hidden = 0;
+let region = '', regionT = 0, areaShow = 0, fogAmt = 0.3, lastHour = -1, bossRef = null;
+// where the places under the ground sit on the map of the valley
+const ZONE_AT = { mine: PL.mouth, firn: PL.firnmouth, alp: PL.firnmouth, crypt: PL.door };
+const wisps = Array.from({ length: 16 }, (_, i) => ({ x: rand(74, 120) * TS, y: rand(120, 142) * TS, ph: i * 1.7 }));
 const drops = Array.from({ length: 90 }, () => ({ x: rand(0, W + 40), y: rand(0, H), v: rand(170, 230) }));
 
 function toast(text, col = BONE) { toasts.push({ text, col, t: 0 }); if (toasts.length > 4) toasts.shift(); }
@@ -167,7 +195,8 @@ const A = {
     if (isNew) { G.q[q] = { state: 'active', log: [] }; G.qorder.unshift(q); }
     G.q[q].log.push(text);
     if (state) G.q[q].state = state;
-    toast(state === 'done' ? `QUEST COMPLETE: ${QUESTS[q]}` : isNew ? `NEW QUEST: ${QUESTS[q]}` : `JOURNAL UPDATED: ${QUESTS[q]}`, GOLD);
+    const Q = QUESTS[q], kind = Q.main ? 'MAIN QUEST' : 'SIDE QUEST';
+    toast(state === 'done' ? `${kind} COMPLETE: ${Q.name}` : state === 'failed' ? `${kind} FAILED: ${Q.name}` : isNew ? `NEW ${kind}: ${Q.name}` : `JOURNAL: ${Q.name}`, state === 'failed' ? BLOOD : Q.main ? GOLD : '#9fc8e0');
     audio.sfx.journal();
   },
   xp(n) {
@@ -179,18 +208,43 @@ const A = {
     }
   },
   learn(perk, cost) { G.p.lp -= cost; G.p.perks[perk] = 1; if (perk === 'oath') G.p.hp = maxHp(); toast(`LEARNED: ${PERKS[perk].name}`, GOLD); audio.sfx.level(); },
-  end() { pendingEnd = 1; },
-  trade(t) { G.p.craft[t] = 1; G.p.cpts[t] = 0; toast(`TRADE LEARNED: ${TRADES[t].name}`, GOLD); toast(`WORK AT ${TRADES[t].place}`, DIM); audio.sfx.level(); },
+  end(kind) { pendingEnd = kind; },
+  trade(t) { G.p.craft[t] = 1; G.p.cpts[t] = 0; G.p.cap[t] = Math.max(G.p.cap[t] || 0, 1); toast(`TRADE LEARNED: ${TRADES[t].name}`, GOLD); toast(`WORK AT ${TRADES[t].place}`, DIM); audio.sfx.level(); },
+  cap(t, to) { G.p.cap[t] = Math.max(G.p.cap[t] || 1, to); toast(`${TRADES[t].name}: YOU MAY NOW BECOME A ${RANKS[to]}`, GOLD); audio.sfx.level(); rankUp(t); },
   craft(t) { pendingCraft = t; },
-  end2() { pendingEnd = 2; },
   hurt: () => G.p.hp < maxHp(),
   heal() { G.p.hp = maxHp(); audio.sfx.drink(); burst(P.x, P.y - 6, 12, { sp: 30, life: 0.8, c: ['#8fe08f', '#c8ffc8'], up: -30 }); },
-  sail(to) { const [tx, ty] = to === 'rock' ? PL.rockLand : PL.corm; teleport(px(tx), py(ty), to === 'rock' ? -Math.PI / 2 : 0); audio.sfx.splash(); },
+  // standing with a calling, and swearing to one
+  rep(f, n = 1) {
+    const r0 = rankOf(G, f); G.rep[f] = (G.rep[f] || 0) + n;
+    toast(`${FACTIONS[f].name.toUpperCase()}: STANDING ${n > 0 ? '+' : ''}${n}`, '#9fc8e0');
+    if (G.fac === f && rankOf(G) > r0) { toast(`YOU ARE NOW A ${rankName(G)}`, GOLD); audio.sfx.level(); }
+  },
+  join(f) { G.fac = f; G.rep[f] = Math.max(G.rep[f] || 0, 1); toast(`SWORN TO ${FACTIONS[f].name.toUpperCase()}`, GOLD); toast(`NEW SKILL: ${SKILLS[FACTIONS[f].skill].name} (${IS_TOUCH ? 'SKILL' : 'R'})`, GOLD); audio.bell(0.5); },
+  rank: (f) => rankOf(G, f),
+  tp(tx, ty, aim = Math.PI / 2) { teleport(px(tx), py(ty), aim); },
+  spawn(kind, tx, ty, o = {}) { const a = spawn(kind, px(tx), py(ty), { temp: !o.id, ...o }); if (o.chase) { a.state = 'chase'; a.alert = 0.7; a.wait = rand(0.3, 0.9); } return a; },
+  repopulate() { populate(false); },
+  siege() { pendingSiege = true; },
+  toast: (text, col) => toast(text, col),
+  text: (text, after) => showText(text, after),
+  talk: (id) => { const a = actors.find((o) => o.npc === id && !o.dead); openDialog(id, a); },
+  near(id, r = 40) { const a = actors.find((o) => (o.id === id || o.npc === id) && !o.dead); return a && Math.hypot(a.x - P.x, a.y - P.y) < r ? a : null; },
+  dist: (tx, ty) => Math.hypot(P.x - px(tx), P.y - py(ty)) / TS,
+  night: () => isNight(), hour: () => hour(), region: () => region, zone: () => world.zoneOf(P.x, P.y).id,
+  bell: (v = 0.6) => audio.bell(v), shake: (n = 5) => { shake = n; }, sfx: (k) => audio.sfx[k]?.(),
+  chapter: (id) => setChapter(id),
   // a unique creature leaves the world without a fight
-  vanish(id) { const a = actors.find((o) => o.id === id && !o.dead); G.dead[id] = 1; if (a) { a.dead = true; a.state = 'dead'; a.t = 2.2; audio.sfx.splash(); burst(a.x, a.y - 8, 30, { sp: 35, life: 1.8, c: ['#7fb8c8', '#cfe8ee'], up: -20 }); } },
+  vanish(id) { const a = actors.find((o) => (o.id === id || o.npc === id) && !o.dead); G.dead[id] = 1; if (a) { a.dead = true; a.state = 'dead'; a.t = 2.2; burst(a.x, a.y - 8, 30, { sp: 35, life: 1.8, c: ['#b8dcec', '#e8f8ff'], up: -20 }); } },
+  // every bell in the valley goes quiet at once
+  felldead() { for (const o of actors) if (!o.dead && !o.isNpc && isUndead(o.kind)) { o.dead = true; o.state = 'dead'; o.t = 1.4; } },
 };
 
 // ---------------------------------------------------------------- actors
+// a creature's voice, fainter with distance
+const cryOf = (a, ev) => { const v = clamp(1.3 - Math.hypot(a.x - P.x, a.y - P.y) / 160, 0, 1); audio.creature(a.def.vox || a.kind, ev, v);
+  // the Belled are heard before they are seen
+  if (a.def.bell && (ev === 'see' || ev === 'growl' || ev === 'atk')) audio.clank(v * (ev === 'see' ? 1 : 0.6)); };
 function freeSpot(x, y) {
   for (let r = 0; r < 4; r++) for (let a = 0; a < 8; a++) {
     const nx = x + Math.cos(a * 0.785) * r * 12, ny = y + Math.sin(a * 0.785) * r * 12;
@@ -203,38 +257,48 @@ function spawn(kind, x, y, o = {}) {
   [x, y] = freeSpot(x, y);
   const a = { kind, def, x, y, hx: x, hy: y, hp: def.hp, maxhp: def.hp, state: 'idle', t: 0, ang: Math.PI / 2, walkT: 0, flash: 0, kx: 0, ky: 0, face: 1,
     poise: 0, guard: def.guard || 0, wait: 0, orbit: Math.random() < 0.5 ? -1 : 1, chain: 0, team: def.team, frames: def.look ? frames[def.look] : null, alert: 0, ...o };
+  // every chapter the coast is less forgiving
+  const [kh, kd] = chap().scale;
+  if (kh !== 1 && kind !== 'king' && kind !== 'vogtB') { a.hp = a.maxhp = Math.round(def.hp * kh); a.def = { ...def, dmg: Math.round(def.dmg * kd), xp: Math.round(def.xp * kh) }; }
   actors.push(a);
   return a;
 }
 function populate(keepUnique) {
-  actors = actors.filter((a) => keepUnique && (a.isNpc || (a.id && !a.dead)));
-  for (const [kind, tx, ty, id, flag] of world.spawns) {
+  actors = actors.filter((a) => keepUnique && (a.isNpc || a.siege || a.ally || (a.id && !a.dead)));
+  const C = chap();
+  for (const [kind, tx, ty, id, flag, on] of [...world.spawns, ...C.spawns, ...(C.more ? C.more(G) : []), ...EXTRA]) {
+    if (on && !on(G)) continue;
     if (id && (G.dead[id] || actors.some((a) => a.id === id))) continue;
-    if (kind === 'wight' && G.f.wight) continue;
+    if (C.absent && C.absent(G, kind, id)) continue;
     const a = spawn(kind, px(tx), py(ty), { id, night: flag === 'night' });
-    if (id && NPCS[id]) a.npc = id;
-    if (id && id.startsWith('crow')) a.team = 'bandit';
-    if (id === 'halvard') { a.hp = a.maxhp = 130; a.def = { ...a.def, name: 'Halvard', dmg: 19, xp: 60 }; }
+    const n = id && NPCS[id];
+    if (n && n.actor) { a.npc = id; n.onSpawn?.(a, G); }
   }
   if (!keepUnique) for (const id in NPCS) {
     const n = NPCS[id];
-    if (n.actor || (!n.at && n.tx === undefined)) continue;
-    const [tx, ty] = n.at ? PL[n.at] : [n.tx, n.ty];
-    actors.push({ isNpc: true, npc: id, x: px(tx), y: py(ty), frames: frames[n.look], ang: Math.PI / 2, walkT: 0, team: 'town', pi: 0, pause: rand(0, 4), sched: world.ROUTINES[id] || null, where: 'out', rt: -1e9,
-      path: n.walk ? world.WALKS[n.walk].map(([x, y]) => [px(x), py(y)]) : null });
+    // people move, hide and die as the chapters turn
+    const moved = n.place ? n.place(G) : undefined;
+    if (n.actor || moved === null || (!moved && !n.at)) continue;
+    const [tx, ty] = moved || (typeof n.at === 'string' ? PL[n.at] : n.at);
+    const [nx, ny] = freeSpot(px(tx), py(ty));
+    actors.push({ isNpc: true, npc: id, x: nx, y: ny, frames: frames[n.look] || frames.man, ang: Math.PI / 2, walkT: 0, team: 'town', pi: 0, pause: rand(0, 4), sched: moved || n.still ? null : world.ROUTINES[id] || null, where: 'out', rt: -1e9,
+      path: n.walk && !moved ? world.WALKS[n.walk].map(([x, y]) => [px(x), py(y)]) : null });
   }
   if (!keepUnique) for (const [tx, ty] of world.HENS) actors.push({ isNpc: true, hen: true, x: px(tx), y: py(ty), hx: px(tx), hy: py(ty), face: 1, walkT: 0, pause: rand(0, 3), ang: 0, team: 'town' });
 }
+const WARCRY = { bandit: 'THE TOLL-MEN DRAW STEEL', guard: '"TO ARMS! TO ARMS!"' };
 function hostile(a) {
-  if (a.dead || a.isNpc) return false;
-  if (a.kind === 'wight') return !!G.f.wightWar;
-  if (a.id === 'halvard') return !!G.f.halvardWar;
-  if (a.team === 'wrecker') return !!G.f.wreckWar;
-  if (a.team === 'bandit') return !!G.f.banditWar || (a.id === 'varga' && G.f.duel === 'on');
-  if (a.night && a.state === 'idle' && (!isNight() || G.f.wight)) return false;
+  if (a.dead || a.isNpc || a.ally) return false;
+  const n = a.npc && NPCS[a.npc];
+  if (n && n.foe) return !!n.foe(G);
+  if (a.team !== 'mon') return !!G.f['war_' + a.team];
+  // the herd does not raise a hand against the one who carries its bell
+  if (G.f.crowned && isUndead(a.kind)) return false;
+  if (dormant(a)) return false;
   return true;
 }
-const dormant = (a) => a.night && a.state === 'idle' && (!isNight() || G.f.wight);
+// things of the night sleep by day - until there is no day to speak of
+function dormant(a) { return !!a.night && a.state === 'idle' && !isNight() && !chap().day; }
 const anyHostileNear = (r) => actors.some((a) => hostile(a) && a.state !== 'idle' && Math.hypot(a.x - P.x, a.y - P.y) < r);
 
 function blocked(x, y) {
@@ -266,101 +330,61 @@ function tryMove(o, dx, dy) {
 function buildThings() {
   things = [];
   const add = (o) => { things.push(o); return o; };
+  const xy = (at) => (typeof at === 'string' ? PL[at] : at), val = (v) => (typeof v === 'function' ? v(G, A) : v);
   const fire = (key) => { const [tx, ty] = PL[key]; world.setSolid(tx, ty, 1);
     add({ kind: 'fire', x: px(tx), y: py(ty), r: 24, label: () => 'REST', use: () => openDialog('fire') }); };
-  ['fireG', 'vfire', 'bfire', 'mfire', 'rfire'].forEach(fire);
-
-  const chest = (id, key, loot, onOpen) => { const [tx, ty] = PL[key]; world.setSolid(tx, ty, 1);
-    add({ kind: 'chest', id, x: px(tx), y: py(ty), r: 22, spr: () => art.prop[G.taken[id] ? 'chestOpen' : 'chest'],
-      label: () => (G.taken[id] ? null : 'OPEN'), use() {
-        if (onOpen && onOpen() === false) return;
-        G.taken[id] = 1; audio.sfx.open();
-        for (const k in loot) if (!(k === 'crate' && G.f.crateGot)) A.give(k, loot[k]);
-        if (loot.crate && !G.f.crateGot) { G.f.crateGot = 1; if (G.q.crate) A.journal('crate', 'I took the crate from the Crows\' chest. Time to bring it to Hedda.'); }
+  FIRES.forEach(fire);
+  const chest = (c) => { const [tx, ty] = xy(c.at), on = () => !c.on || c.on(G); world.setSolid(tx, ty, 1);
+    add({ kind: 'chest', id: c.id, x: px(tx), y: py(ty), r: 22, spr: () => (on() ? art.prop[G.taken[c.id] ? 'chestOpen' : 'chest'] : null),
+      label: () => (G.taken[c.id] || !on() ? null : 'OPEN'), use() {
+        if (c.guard && c.guard(G, A) === false) return;
+        G.taken[c.id] = 1; audio.sfx.open();
+        for (const k in c.loot) A.give(k, c.loot[k]);
+        c.then?.(G, A);
       } }); };
-  chest('c_wreck', 'wreckChest', { gold: 15, herb: 1 });
-  chest('c_stash', 'stash', { shortsword: 1, gold: 20 });
-  chest('c_islet', 'islet', { leather: 1, draught: 1 });
-  chest('c_crypt', 'cryptChest', { gold: 80, draught: 2 });
-  chest('c_crows', 'bChest', { gold: 30, crate: 1 }, () => {
-    if (!G.f.banditWar && actors.some((a) => a.team === 'bandit' && !a.dead)) { G.f.banditWar = 1; G.f.duel = null; toast('"THIEF! CROWS, TO ME!"', BLOOD); audio.sfx.growl(); }
-  });
-
-  chest('c_wreck', 'rchest', { gold: 60, logpage: 1, stiletto: 1 }, () => {
-    const seen = actors.some((a) => a.team === 'wrecker' && !a.dead && Math.hypot(a.x - P.x, a.y - P.y) < (isNight() ? 50 : 400));
-    if (!G.f.wreckWar && seen) { G.f.wreckWar = 1; toast('"HANDS OFF THE TAKINGS! GUT THEM!"', BLOOD); audio.sfx.growl(); }
-    if (G.q.light) A.journal('light', 'In the wreckers\' chest: a torn page of the keeper\'s log. "The true light is bone, never weed. Bone opens the signal and blood closes it."');
-  });
-  add({ kind: 'sign', x: px(PL.board[0]), y: py(PL.board[1] - 1), r: 24, label: () => 'READ NOTICES', use: () => showText('Three notices, nailed over older ones. "BY ORDER OF THE GATE: SILVER FOR THE HEAD OF THE OX, WHO TAKES TOLL IN THE WEST WOOD. FOR THE WOLF GREYMAW, NORTH-EAST WHERE THE WOOD GOES BLACK. FOR THE HAG NETTLE, IN THE FEN BEYOND THE ISLET. SEE BRANN."', () => {
-    if (!G.q.bounty) A.journal('bounty', 'Three bounties are posted in Mournstead, paid by Brann: the Ox (a toll camp in the west wood, off the wolf trail), the wolf Greymaw (far north-east of the Wolfwood), and the hag Old Nettle (in the fen, east past the islet). Marta at the stew stall knows more about each.');
-  }) });
-  add({ kind: 'sign', x: px(PL.jetty[0]), y: py(58), r: 20, flat: true, label: () => (G.f.ferry ? 'BOARD THE BOAT' : null), use: () => A.sail('rock') });
-  add({ kind: 'sign', x: px(PL.rockBoat[0]), y: py(PL.rockBoat[1]), r: 24, label: () => 'ROW BACK TO THE COAST', use: () => A.sail('shore') });
-  add({ kind: 'sign', x: px(PL.lintel[0]), y: py(PL.lintel[1]), r: 18, label: () => 'READ', use: () => showText('Cut into the stone beside the door, worn nearly smooth: "BETWEEN THE FIRST LIGHT AND THE LAST, HOLD THE DARK FOR TWO BREATHS." Below it, newer and cruder: "TOUCH THE WHEEL AND FEED THE CRABS - C."', () => {
-    if (G.q.light) A.journal('light', 'Carved at the lighthouse door: "Between the first light and the last, hold the dark for two breaths."');
-  }) });
-  add({ kind: 'sign', x: px(PL.lamp[0]), y: py(PL.lamp[1]), r: 20, label: () => (G.f.light ? null : 'THE LAMP WHEEL'), use: () => openDialog('lamp') });
-  add({ kind: 'cage', x: px(PL.cage[0]), y: py(PL.cage[1]) + 3, r: 0, spr: () => art.prop[G.f.eddaFree ? 'cageOpen' : 'cage'], label: () => null, use() {} });
-  add({ kind: 'sign', x: px(31), y: py(52), r: 20, label: () => 'LOOK', use: () => showText('The cage has been here longer than whoever is in it. A board hangs from the post: "HE OPENED THE GATE AT NIGHT."') });
-
+  CHESTS.forEach(chest);
+  // signs, traces, levers, things lying about: whatever the story has put in the world
+  for (const T of THINGS) {
+    const [tx, ty] = xy(T.at), on = () => !T.on || T.on(G);
+    if (T.solid) world.setSolid(Math.floor(tx), Math.floor(ty), 1);
+    add({ kind: T.kind || 'sign', x: px(tx) + (T.dx || 0), y: py(ty) + (T.dy || 0), r: T.r || 22, flat: T.flat, glow: T.glow,
+      spr: T.spr ? () => { if (!on()) return null; const k = val(T.spr); return k ? art.prop[k] : null; } : null,
+      label: () => (on() ? val(T.label === undefined ? 'LOOK' : T.label) : null),
+      use: () => { const tx2 = val(T.text); if (tx2) showText(tx2, () => T.use?.(G, A)); else T.use?.(G, A); } });
+  }
   // homes: a door outside, a mat inside, a hearth to rest at, and a chest that is not yours
-  const HLOOT = { hall: { gold: 45, draught: 1 }, hedda: { ingot: 2, coal: 3 }, marta: { stew: 2, gold: 12 }, bera: { cured: 1, herb: 2 }, tobin: { gold: 6, bone: 3 }, mirna: { draught: 1, gland: 2, dust: 1 } };
   for (const id in world.HOUSES) {
-    const Hs = world.HOUSES[id], owner = NPCS[Hs.owner].name;
+    const Hs = world.HOUSES[id], owner = NPCS[Hs.owner] ? NPCS[Hs.owner].name : null, lock = HLOCK[id];
     fire('hf_' + id);
-    add({ kind: 'sign', x: px(Hs.out[0]), y: py(Hs.out[1]) - 6, r: 17, label: () => `ENTER ${Hs.name.toUpperCase()}`, use: () => { audio.sfx.open(); teleport(px(Hs.in[0]), py(Hs.in[1]) - 2, -Math.PI / 2); } });
+    add({ kind: 'sign', x: px(Hs.out[0]), y: py(Hs.out[1]) - 6, r: 17, label: () => `ENTER ${Hs.name.toUpperCase()}`, use: () => {
+      const no = lock && lock(G, A); if (no) return showText(no);
+      audio.sfx.open(); teleport(px(Hs.in[0]), py(Hs.in[1]) - 2, -Math.PI / 2); } });
     add({ kind: 'sign', x: px(Hs.in[0]), y: py(Hs.in[1]) + 8, r: 15, flat: true, label: () => 'LEAVE', use: () => { audio.sfx.open(); teleport(px(Hs.out[0]), py(Hs.out[1]) + 4, Math.PI / 2); } });
-    chest('c_h_' + id, 'hc_' + id, HLOOT[id], () => {
+    if (HLOOT[id]) chest({ id: 'c_h_' + id, at: 'hc_' + id, loot: HLOOT[id], guard: () => {
       // nobody minds what they do not see
-      const watching = actors.find((a) => a.isNpc && a.where === id && !a.sleeping);
+      const watching = actors.find((a) => a.isNpc && a.where === id && !a.sleeping && a.npc);
       if (watching) { toast(`"THAT IS NOT YOURS." - ${NPCS[watching.npc].name.toUpperCase()}`, BLOOD); audio.sfx.deny(); return false; }
-      toast(`STOLEN FROM ${owner.toUpperCase()}`, DIM);
-    });
+      if (owner) toast(`STOLEN FROM ${owner.toUpperCase()}`, DIM);
+    } });
   }
   // gathering: nodes grow back when you rest, like the roots do
   world.ores.forEach(([tx, ty], i) => add({ kind: 'herb', id: 'h_o' + i, x: px(tx), y: py(ty) - 2, r: 16, spr: () => (G.taken['h_o' + i] ? null : art.prop.ore),
-    label: () => (G.taken['h_o' + i] ? null : 'DIG BOG IRON'), use() { G.taken['h_o' + i] = 1; audio.sfx.wood(); burst(px(tx), py(ty) - 4, 8, { sp: 60, life: 0.4, c: ['#6a6a74', '#c8703a'], g: 160 }); A.give('ore', 2); } }));
+    label: () => (G.taken['h_o' + i] ? null : 'DIG IRON ORE'), use() { G.taken['h_o' + i] = 1; audio.sfx.wood(); burst(px(tx), py(ty) - 4, 8, { sp: 60, life: 0.4, c: ['#6a6a74', '#c8703a'], g: 160 }); A.give('ore', G.p.perks.orelore ? 4 : 2); } }));
   world.woods.forEach(([tx, ty], i) => add({ kind: 'herb', id: 'h_w' + i, x: px(tx), y: py(ty) - 2, r: 16, spr: () => (G.taken['h_w' + i] ? null : art.prop.deadfall),
     label: () => (G.taken['h_w' + i] ? null : 'GATHER ASH WOOD'), use() { G.taken['h_w' + i] = 1; audio.sfx.wood(); A.give('wood'); } }));
-  for (const [t, key] of [['smith', 'anvil'], ['tanner', 'rack'], ['alch', 'cauldron']]) add({ kind: 'sign', x: px(PL[key][0]), y: py(PL[key][1]), r: 28, label: () => TRADES[t].place, use: () => openCraft(t) });
+  for (const [t, key] of STATIONS) add({ kind: 'sign', x: px(PL[key][0]), y: py(PL[key][1]), r: 28, label: () => TRADES[t].place, use: () => openCraft(t) });
   world.herbs.forEach(([tx, ty], i) => add({ kind: 'herb', id: 'h' + i, x: px(tx), y: py(ty) - 3, r: 16, spr: () => (G.taken['h' + i] ? null : art.prop.herb),
     label: () => (G.taken['h' + i] ? null : 'PICK ROOT'), use() { G.taken['h' + i] = 1; A.give('herb'); } }));
   world.FLOWERS.forEach(([tx, ty], i) => add({ kind: 'flower', id: 'f' + i, x: px(tx), y: py(ty) - 2, r: 16,
     spr: () => (G.taken['f' + i] ? null : isNight() ? art.prop.flowerOpen : art.prop.flowerShut),
     label: () => (G.taken['f' + i] ? null : isNight() ? 'PICK MOONFLOWER' : 'LOOK'),
-    use() { if (!isNight()) return showText('A pale bud, shut tight as a fist. It is waiting for something.'); G.taken['f' + i] = 1; A.give('moonflower'); } }));
-
+    use() { if (!isNight()) return showText('A pale bud at the water\'s edge, shut tight as a fist. It is waiting for something.'); G.taken['f' + i] = 1; A.give('moonflower'); } }));
   for (const s of world.STATUES) {
     add({ kind: 'statue', x: px(s.t[0]), y: py(s.t[1]), r: 24, spr: () => art.statue[s.kind], label: () => 'READ', use: () => showText(STATUE_TEXT[s.kind]) });
     add({ kind: 'brazier', who: s.kind, x: px(s.b[0]), y: py(s.b[1]), r: 22, spr: () => art.prop.brazier,
       lit: () => G.f.cryptOpen || G.seq.includes(s.kind),
       label() { return this.lit() ? null : 'LIGHT'; }, use() { lightBrazier(s.kind); } });
   }
-  const canEnter = () => G.f.cryptOpen || G.f.wight || hour() === 0;
-  add({ kind: 'door', x: px(PL.door[0]), y: py(PL.door[1]), r: 26, spr: () => art.prop[canEnter() ? 'cryptOpen' : 'cryptDoor'],
-    label: () => (canEnter() ? 'ENTER THE CRYPT' : 'EXAMINE'),
-    use() {
-      if (canEnter()) return teleport(px(PL.cryptIn[0]), py(PL.cryptIn[1]) - 8, -Math.PI / 2);
-      showText('A slab of grey stone, sealed without lock or handle. Four stone mourners watch it from the yard, each beside a cold brazier.', () => {
-        if (!G.f.riddle) { G.f.riddle = 1; A.journal('mourners', 'The crypt door at the chapel is sealed. Four statues stand in the yard, each with a cold brazier and a plaque. Someone in Mournstead must know what they mean.'); }
-      });
-    } });
-  add({ kind: 'hatch', x: px(PL.hatch[0]), y: py(PL.hatch[1]) - 3, r: 20, flat: true, spr: () => art.prop.hatch, label: () => 'OPEN HATCH',
-    use() {
-      if (!A.has('key')) return showText('An iron hatch, set into the earth behind the chapel. Locked. The keyhole is strangely clean - someone used this, once.');
-      if (G.f.hatchOpen) return teleport(px(PL.cryptIn[0]), py(PL.cryptIn[1]) - 8, -Math.PI / 2);
-      G.f.hatchOpen = 1; audio.sfx.stone();
-      showText('The sexton\'s key turns with a shriek of rust. Cold air breathes up from below.', () => { A.xp(60); teleport(px(PL.cryptIn[0]), py(PL.cryptIn[1]) - 8, -Math.PI / 2); });
-    } });
-  add({ kind: 'stairs', x: px(PL.cryptIn[0]), y: py(PL.cryptIn[1] + 1), r: 22, flat: true, spr: () => art.prop.stairs, label: () => 'LEAVE THE CRYPT',
-    use: () => teleport(px(PL.door[0]), py(PL.door[1] + 1), Math.PI / 2) });
-  add({ kind: 'tomb', x: px(PL.sarc[0]) + 8, y: py(PL.sarc[1]) + 8, r: 26, label: () => 'READ', use() {
-    showText('Carved into the lid: "HERE SLEEPS SIR ALDRIC, SWORN TO WATCH THE FEN. HE WAS BURIED WITH THE SIGNET OF HIS OATH." The lid has been forced. Inside, a bare groove where a hand once lay.', () => {
-      if (!G.f.readTomb) { G.f.readTomb = 1; A.journal('bell', 'Sir Aldric\'s tomb in the crypt was robbed. He was buried with a signet ring - the ring of his oath - and it is gone.'); }
-    });
-  } });
-  add({ kind: 'sign', x: px(28), y: py(55), r: 22, label: () => 'READ', use: () => showText('"EAST: MOURNSTEAD. NORTH: THE WOLFWOOD - TRAVEL ARMED." Someone has scratched beneath it: "SOUTH-EAST: DON\'T."') });
-  add({ kind: 'sign', x: px(11), y: py(64), r: 20, label: () => 'READ', use: () => showText('A driftwood cross. Three names burned into it, and a fourth space left empty.') });
 }
 
 function lightBrazier(kind) {
@@ -369,12 +393,12 @@ function lightBrazier(kind) {
   if (G.seq.every((k, i) => k === BRAZIER_ORDER[i])) {
     G.f.cryptOpen = 1; shake = 6; audio.sfx.stone();
     showText('The fourth flame catches. Somewhere beneath the yard, stone grinds on stone. The crypt door stands open.', () => {
-      A.journal('mourners', 'I lit the Mourners in the right order: the maiden, the knight, the king, the fool. The crypt is open.', 'done'); A.xp(120);
+      A.journal('mourners', 'I lit the Mourners in the right order: the fool, the king, the knight, the maiden. The crypt of the Ringers is open.', 'done'); A.xp(120);
     });
   } else {
     G.seq = []; audio.sfx.rattle(); shake = 4;
     const n = isNight() ? 3 : 2;
-    for (let i = 0; i < n; i++) { const a = spawn('skeleton', px(world.PL.chapel[0]) + rand(-70, 70), py(world.PL.chapel[1]) + rand(20, 60), { temp: true }); a.state = 'chase'; a.alert = 0.8; }
+    for (let i = 0; i < n; i++) { const a = spawn('skeleton', px(PL.abbey[0]) + rand(-70, 70), py(PL.abbey[1]) + rand(20, 60), { temp: true }); a.state = 'chase'; a.alert = 0.8; }
     showText('The flames gutter and die, all four at once. The wrong order. Beneath the graves, something answers.');
   }
 }
@@ -390,31 +414,6 @@ NPCS.fire = { name: '', greet: [['', 'You sit by the fire. For a moment the dark
   { id: 'late', label: 'Wait until the eleventh hour of night.', end: true, say: [['', 'You wait. The fire burns low. An hour before midnight, you rise.']], then: () => rest(23) },
   { id: 'warm', label: 'Only warm your hands.', end: true, say: [['', 'The warmth goes into your bones.']], then: () => rest(null) },
 ] };
-const GLASS = { white: 'white', red: 'red', green: 'green', dark: 'dark' };
-const turnLamp = (k) => ({ id: 'turn_' + k, label: k === 'dark' ? 'Close the shutter. (Dark)' : `Turn to the ${k} glass.`, cond: () => !G.f.light,
-  say: () => [['', (G.lamp || []).length >= 3 ? 'The wheel clacks home. High above, the beam swings out across the water.' : `The wheel clacks. ${['One turn', 'Two turns', 'Three turns'][(G.lamp || []).length]} of four.`]],
-  then() {
-    G.lamp = [...(G.lamp || []), k]; audio.sfx.stone();
-    if (G.lamp.length < 4) return;
-    const crew = actors.some((a) => a.team === 'wrecker' && !a.dead);
-    if (G.lamp.join() === 'white,dark,dark,red') {
-      G.f.light = 'true'; shake = 5; audio.bell(0.5);
-      toast('BONE. DARK. DARK. BLOOD. THE TRUE SIGNAL BURNS.', '#ffe8b0');
-      A.journal('light', 'I set the true signal on Gallows Rock: white, dark, dark, red. Garrick should know. So, by now, do the wreckers.'); A.xp(200);
-      if (crew && !G.f.wreckWar) { G.f.wreckWar = 1; toast('DOWN IN THE CAMP, SHOUTING.', BLOOD); }
-    } else {
-      G.lamp = []; shake = 4; audio.sfx.deny();
-      toast('THE BEAM STUTTERS ACROSS THE CAMP. WRONG.', BLOOD);
-      if (crew && !G.f.wreckWar) { G.f.wreckWar = 1; toast('"SOMEBODY IS AT THE WHEEL!"', BLOOD); }
-      for (let i = 0; i < 2; i++) { const g = spawn('gull', P.x + rand(-80, 80), P.y + rand(30, 70), { temp: true }); g.state = 'chase'; }
-    }
-  } });
-NPCS.lamp = { name: '', greet: [['', 'An iron wheel beside the door turns the lamp\'s three glasses and its shutter. Four turns set a signal. The wheel is greasy with use; the green glass sits in the beam.']], topics: [
-  turnLamp('white'), turnLamp('red'), turnLamp('green'), turnLamp('dark'),
-  { id: 'smash', label: '[Smash the green glass.]', cond: () => G.dead.carrow && !G.f.light, end: true,
-    say: [['', 'With no one left to stop you, you put your pommel through the green glass. The beam goes white, and stays white.']],
-    then() { G.f.light = 'smashed'; A.journal('light', 'Carrow is dead and the green glass is broken. A plain white light burns on Gallows Rock. Garrick should know.'); A.xp(150); } },
-] };
 const DW = 284;
 function pagesOf(lines) {
   const out = [];
@@ -426,25 +425,35 @@ function pagesOf(lines) {
   return out;
 }
 function openDialog(id, actor) {
-  if (id === 'fire' && anyHostileNear(130)) return toast('NOT WHILE ENEMIES ARE NEAR', BLOOD);
+  if (id === 'fire' && (anyHostileNear(130) || siege)) return toast('NOT WHILE ENEMIES ARE NEAR', BLOOD);
   const npc = NPCS[id];
+  if (G.f.crowned && actor && actor.isNpc) return showText(SHUN);
   dlg = { npc, id, actor, pages: [], pi: 0, chars: 0, options: null, sel: 0, after: null };
   mode = 'dialog'; P.atk = null; P.blocking = false;
   const first = !G.f['met_' + id];
   G.f['met_' + id] = 1;
-  if (first || !availTopics().length) play(npc.greet, showTopics); else showTopics();
+  // everyone has something new to say when the world has changed
+  let news = GREET[G.ch] && GREET[G.ch][id]; if (typeof news === 'function') news = news(G);
+  const fresh = news && !G.f['met_' + id + G.ch];
+  if (news) G.f['met_' + id + G.ch] = 1;
+  if (fresh) play(news, showTopics);
+  else if (first || !availTopics().length) play(news || (typeof npc.greet === 'function' ? npc.greet(G) : npc.greet), showTopics); else showTopics();
 }
-const availTopics = () => dlg.npc.topics.filter((tp) => !(tp.once && G.f['t_' + dlg.id + '_' + tp.id]) && (!tp.cond || tp.cond(G, A)));
+const availTopics = () => dlg.npc.topics.filter((tp) => !tp.shop && !tp.lesson && !(tp.once && G.f['t_' + dlg.id + '_' + tp.id]) && (!tp.cond || tp.cond(G, A)));
+const goodsOf = (npc) => npc.topics.filter((tp) => tp.shop && (!tp.cond || tp.cond(G, A))).map((tp) => tp.shop);
+const lessonsOf = (npc) => npc.topics.filter((tp) => tp.lesson && (!tp.cond || tp.cond(G, A))).map((tp) => tp.lesson);
 function showTopics() {
   const ts = availTopics();
-  if (!ts.length) return closeDialog();
-  dlg.options = [...ts.map((tp) => ({ label: tp.label, tp })), { label: '[Leave]', leave: true }];
+  const goods = goodsOf(dlg.npc).length, less = lessonsOf(dlg.npc).length;
+  if (!ts.length && !goods && !less) return closeDialog();
+  dlg.options = [...ts.map((tp) => ({ label: typeof tp.label === 'function' ? tp.label(G) : tp.label, tp, main: tp.main })), ...(goods ? [{ label: 'Show me what you have.', icon: 'buy', shop: 0 }] : []), ...(less ? [{ label: 'Teach me.', icon: 'learn', shop: 2 }] : []), { label: 'Leave.', leave: true }];
   dlg.sel = 0; dlg.pages = [];
 }
 function play(lines, after) { dlg.pages = pagesOf(lines); dlg.pi = 0; dlg.chars = 0; dlg.options = null; dlg.after = after; speakPage(); }
 function speakPage() {}
 function choose(o) {
   if (o.leave) return closeDialog();
+  if (o.shop !== undefined) return openShop(dlg.id, dlg.actor, o.shop);
   const tp = o.tp;
   G.f['t_' + dlg.id + '_' + tp.id] = 1;
   play(typeof tp.say === 'function' ? tp.say(G, A) : tp.say, () => { tp.then?.(G, A); if (!dlg) return; if (tp.end) closeDialog(); else showTopics(); });
@@ -453,7 +462,7 @@ function closeDialog() {
   dlg = null; mode = 'play';
   if (pendingCraft) { const t = pendingCraft; pendingCraft = null; openCraft(t); }
   if (pendingEnd) { const n = pendingEnd; pendingEnd = false; showEnding(n); }
-  save();
+  if (mode === 'play') save();
 }
 function showText(text, after) {
   dlg = { npc: { topics: [] }, id: '_', pages: [], pi: 0, chars: 0, options: null, sel: 0 };
@@ -484,7 +493,7 @@ function updateDialog(dt) {
 function rest(h) {
   fade = { t: 0, mid: () => {
     if (h !== null) {
-      if (h * 60 <= G.time) { G.day++; G.weather = Math.random() < 0.3 ? 'rain' : 'clear'; }
+      if (h * 60 <= G.time) { G.day++; G.weather = Math.random() < (chap().rain ?? 0.3) ? 'rain' : 'clear'; }
       G.time = h * 60; lastHour = h;
       populate(true);
       for (const k in G.taken) if (k[0] === 'h') delete G.taken[k];
@@ -495,21 +504,120 @@ function rest(h) {
     save(); toast('RESTED. PROGRESS SAVED.', '#9fc8a0');
   } };
 }
-function showEnding(n = 1) {
-  const e = G.f.ending, e2 = G.f.ending2;
-  card = { lines: n === 2 ? [
-    e2 === 'wrecker' ? 'THE GREEN LIGHT BURNS ON OVER GALLOWS ROCK, AND NOW IT BURNS FOR YOU.' : 'WHITE. DARK. DARK. RED. THE OLD SIGNAL SWEEPS THE REEF AGAIN.',
-    e2 === 'wrecker' ? 'SOMEWHERE OUT THERE A HELMSMAN TURNS TOWARD IT, GRATEFUL.' : e2 === 'purged' ? 'MOTHER CARROW LIES UNDER THE TIDE SHE FED. THE CRABS ARE THOROUGH.' : 'MOTHER CARROW IS STILL OUT THERE, POORER, AND SHE KNOWS YOUR FACE.',
-    e2 === 'wrecker' ? 'YOU CAME ASHORE A NOBODY. YOU HAVE BECOME THE THING THAT DROWNED YOU.' : 'NO SHIP WILL FOLLOW A FALSE LIGHT ONTO THIS COAST AGAIN.',
-    '', 'END OF CHAPTER TWO - THE GREY COAST IS YOURS TO WANDER.',
-  ] : [
-    e === 'slain' ? 'THE BELL OF SAINT YSOLDE IS SILENT. THE THING BENEATH IT IS DUST.' : 'THE BELL OF SAINT YSOLDE IS SILENT. SIR ALDRIC SLEEPS, HIS OATH RETURNED.',
-    e === 'slain' ? 'ON THE ELDER\'S FINGER, A STOLEN RING STILL TURNS. SOME DEBTS ARE ONLY POSTPONED.'
-      : e === 'silence' ? 'AN OLD MAN KEEPS HIS CHAIR, AND YOU KEEP HIS SECRET. THE FEN KEEPS EVERYTHING.'
-        : 'MOURNSTEAD KNOWS WHAT ITS WALLS WERE BOUGHT WITH. THEY WILL STAND ANYWAY.',
-    'YOU CAME ASHORE A NOBODY. THEY KNOW YOUR FACE NOW.', '', 'CHAPTER TWO: THE FALSE LIGHT. OUT TO SEA, SOMETHING GREEN IS BURNING. SPEAK WITH GARRICK.',
-  ], t: 0, next: 'play' };
+function showEnding(kind) {
+  audio.bell(0.8);
+  card = { lines: ENDINGS[kind](G), t: 0, then: () => setChapter(ORDER[ORDER.length - 1]) };
   mode = 'card';
+}
+// a new chapter: the card, and behind it a different world
+function chapterCard(id) {
+  const C = CH[id];
+  card = { head: headOf(id), title: typeof C.title === 'function' ? C.title(G) : C.title, lines: C.lines(G).filter((l, i, arr) => !(l === '' && arr[i - 1] === '')), t: 0 };
+  mode = 'card'; audio.bell(0.6);
+}
+function setChapter(id) {
+  if (fade) return;
+  fade = { t: 0, mid: () => {
+    G.ch = id;
+    const C = CH[id], last = id === ORDER[ORDER.length - 1];
+    if (C.hour !== undefined) G.time = C.hour * 60;
+    G.weather = Math.random() < (C.rain ?? 0.3) ? 'rain' : 'clear';
+    if (last) { const [tx, ty] = G.f.crowned ? [PL.firngate[0], PL.firngate[1] + 3] : [PL.vfire[0], PL.vfire[1] + 1]; P.x = px(tx); P.y = py(ty); }
+    lastHour = hour(); G.p.hp = maxHp(); P.st = maxSt(); G.rest = { x: P.x, y: P.y };
+    arrows = []; zones = zones.filter((z) => z.salt); toasts = [];
+    populate(false); C.enter?.(G, A); snapCam(); audio.setRain(G.weather === 'rain'); region = '';
+    chapterCard(id); save();
+  } };
+}
+
+// ---------------------------------------------------------------- the long night
+// You stand on the road before the west gate. What you made ready decides how long the night is.
+const GATE_AT = [27, 74];
+function armSiege() {
+  const plan = nightPlan(G);
+  G.f.night = 'on';
+  fade = { t: 0, mid: () => {
+    G.time = 22 * 60; lastHour = 22; G.weather = 'rain'; audio.setRain(true);
+    P.x = px(GATE_AT[0]); P.y = py(GATE_AT[1]); P.aim = Math.PI; G.rest = { x: P.x, y: P.y }; G.p.hp = maxHp(); P.st = maxSt(); snapCam();
+    actors = actors.filter((a) => !a.siege && !a.ally);
+    const spots = [[28, 72], [28, 76], [29, 71], [29, 77], [27, 71], [27, 77], [26, 72], [26, 76]];
+    plan.archers.forEach((look, i) => { const [tx, ty] = spots[i % spots.length];
+      actors.push({ isNpc: true, ally: true, x: px(tx), y: py(ty), frames: frames[look] || frames.man, ang: Math.PI, walkT: 0, team: 'town', shotT: rand(1, 3) }); });
+    zones = zones.filter((z) => !z.salt); arrows = [];
+    if (plan.salt) zones.push({ x: px(27), y: py(66), r: 34, life: 1e9, max: 1, pool: 'salt', salt: true, tick: 0 });
+    siege = { plan, wave: -1, t: 3.5, bellT: 5 };
+    toast('NIGHTFALL. HOLD THE GATE.', GOLD); region = ''; save();
+  } };
+}
+function siegeSpawn(list, [x0, y0]) {
+  list.forEach((k, i) => {
+    const a = spawn(k, px(x0 + (i % 3) * 1.6 + rand(-0.4, 0.4)), py(y0 - Math.floor(i / 3) * 1.6 + rand(-0.4, 0.4)), { temp: true, siege: true });
+    a.state = 'chase'; a.alert = 0.7; a.wait = rand(0.5, 2.5); a.def = { ...a.def, aggro: 3000 }; a.hx = px(GATE_AT[0]); a.hy = py(GATE_AT[1]);
+  });
+}
+function updateSiege(dt) {
+  const S = siege, foes = actors.filter((a) => a.siege && !a.dead);
+  // the bows on the wall
+  for (const al of actors) {
+    if (!al.ally) continue;
+    al.shotT -= dt; if (al.shotT > 0) continue;
+    al.shotT = rand(2.2, 3.4);
+    let tg = null, bd = 180;
+    for (const f of foes) { const d = Math.hypot(f.x - al.x, f.y - al.y); if (d < bd) { bd = d; tg = f; } }
+    if (!tg) continue;
+    const ang = Math.atan2(tg.y - 6 - (al.y - 7), tg.x - al.x); al.ang = ang;
+    arrows.push({ mine: true, ally: true, x: al.x, y: al.y - 7, vx: Math.cos(ang) * 240, vy: Math.sin(ang) * 240, life: 1.1, ang, c: WCLASS.bow, dmg: 9 + G.p.lvl });
+    if (Math.hypot(al.x - P.x, al.y - P.y) < 200) audio.sfx.arrow();
+  }
+  // a bell rung by a living hand: some of them turn and walk toward it instead
+  if (S.plan.bell) { S.bellT -= dt; if (S.bellT <= 0) { S.bellT = rand(7, 10); audio.bell(0.45); const f = foes[Math.floor(Math.random() * foes.length)]; if (f && !f.def.boss) { f.state = 'stagger'; f.t = 2.4; floater('LISTENING', f.x, f.y - 24, '#ffe8b0'); } } }
+  if (foes.length) return;
+  S.t -= dt; if (S.t > 0) return;
+  S.wave++;
+  if (S.wave >= S.plan.waves.length) return endSiege();
+  const w = S.plan.waves[S.wave];
+  toast(w.say, BLOOD); audio.clank(1); audio.sfx.moan?.();
+  siegeSpawn(w.foes, [27, 62]);
+  if (S.plan.flank && S.wave === 2) { toast(S.plan.flank.say, BLOOD); siegeSpawn(S.plan.flank.foes, [22, 86]); }
+  S.t = 4;
+}
+function endSiege() {
+  siege = null; G.f.night = 'won';
+  actors = actors.filter((a) => !a.ally); zones = zones.filter((z) => !z.salt);
+  G.time = 6 * 60; lastHour = 6; audio.bell(0.8);
+  toast('DAWN. RUESTELI STANDS.', GOLD); A.xp(500);
+}
+
+// ---------------------------------------------------------------- what your calling taught you
+function useSkill() {
+  const k = G.fac && FACTIONS[G.fac].skill;
+  if (!k) return;
+  if (skillCd > 0) { audio.sfx.deny(); return; }
+  if (P.st < 15) { stFlash = 0.3; return; }
+  P.st -= 15; P.stDelay = 0.6; skillCd = SKILLS[k].cd * (rankOf(G) >= 3 ? 0.7 : 1);
+  if (k === 'toll') {
+    const R = G.p.perks.resonance ? 80 : 58;
+    audio.bell(0.7); shake = 5; P.ring = 0.45; P.ringR = R;
+    burst(P.x, P.y - 10, 30, { sp: 150, life: 0.35, c: ['#ffe8b0', '#fff8e0'] });
+    for (const a of actors) {
+      if (a.dead || a.isNpc || !hostile(a) || Math.hypot(a.x - P.x, a.y - P.y) > R) continue;
+      const dead = isUndead(a.kind);
+      hitActor(a, Math.round((8 + G.p.lvl * 2) * (dead ? 2.2 : 0.6)), Math.atan2(a.y - P.y, a.x - P.x), { heavy: true, c: WCLASS.blunt, tag: dead ? 'TOLLED' : null });
+      if (!a.dead && !a.def.boss) { a.state = 'stagger'; a.t = dead ? 1.6 : 0.8; }
+    }
+    if (G.p.perks.resonance) { G.p.hp = Math.min(maxHp(), G.p.hp + 12); floater('+12', P.x, P.y - 20, '#8fe08f'); }
+  } else if (k === 'charge') {
+    const big = !!G.p.perks.longfuse;
+    let x = P.x + Math.cos(P.aim) * 60, y = P.y + Math.sin(P.aim) * 60;
+    if (blocked(x, y)) { x = P.x + Math.cos(P.aim) * 30; y = P.y + Math.sin(P.aim) * 30; }
+    const dmg = Math.round((34 + G.p.lvl * 4) * (big ? 1.5 : 1));
+    zones.push({ x, y, r: big ? 40 : 30, warn: 0.9, max: 0.9, dmg: Math.round(dmg * 0.4), mine: dmg, src: null });
+    audio.sfx.roll(); floater('FIRE IN THE HOLE', P.x, P.y - 24, '#ffd870');
+  } else {
+    hidden = G.p.perks.lightfoot ? 5.5 : 3.4; audio.sfx.roll();
+    burst(P.x, P.y - 8, 40, { sp: 46, life: 1.3, c: ['#8a8294', '#5a5262', '#b8b0c8'], up: -14, fade: true });
+    for (const a of actors) if (!a.dead && !a.isNpc && hostile(a) && a.state !== 'idle' && !a.def.boss && !a.siege) { a.state = 'home'; a.alert = 0; }
+  }
 }
 
 // ---------------------------------------------------------------- combat
@@ -520,7 +628,7 @@ function startAttack() {
   if (rc.ranged && !(G.inv[rc.ammo] > 0)) { audio.sfx.deny(); P.lock = 0.4; return toast(`NO ${ITEMS[rc.ammo].name.toUpperCase()}`, BLOOD); }
   let ang = input.dx || input.dy ? Math.atan2(input.dy, input.dx) : P.aim, best = null, bd = rc.ranged ? 190 : 54;
   for (const a of actors) {
-    if (a.dead || a.isNpc || dormant(a) || !(hostile(a) || a.team === 'bandit' || a.team === 'wrecker' || a.kind === 'wight')) continue;
+    if (a.dead || a.isNpc || dormant(a) || !(hostile(a) || a.team !== 'mon' || (a.npc && NPCS[a.npc].foe))) continue;
     if (!hostile(a) && !(input.dx || input.dy) ) continue;
     const d = Math.hypot(a.x - P.x, a.y - P.y);
     if (d < bd && Math.abs(angDiff(Math.atan2(a.y - P.y, a.x - P.x), ang)) < (rc.ranged ? 0.7 : 1.5)) { bd = d; best = a; }
@@ -541,7 +649,8 @@ function playerStrike() {
     if (!(G.inv[c.ammo] > 0)) return;
     A.take(c.ammo, 1); audio.sfx.arrow();
     arrows.push({ mine: true, x: P.x + Math.cos(at.ang) * 6, y: P.y - 7 + Math.sin(at.ang) * 6, vx: Math.cos(at.ang) * c.speed, vy: Math.sin(at.ang) * c.speed, life: 1.1, ang: at.ang, c,
-      dmg: (weapon().dmg * (buff('oil') ? 1.33 : 1) + G.p.str * 0.8) * rand(0.9, 1.1) });
+      dmg: (weapon().dmg * (buff('oil') ? 1.33 : 1) + G.p.str * 0.8) * rand(0.9, 1.1) * (hidden > 0 ? 2 : 1) });
+    hidden = 0;
     return;
   }
   let any = false;
@@ -552,7 +661,9 @@ function playerStrike() {
     const toA = Math.atan2(a.y - P.y, a.x - P.x);
     // a thrust hits a narrow lane; up close everything connects
     if (d > 8 && Math.abs(angDiff(toA, at.ang)) > (c.thrust ? Math.max(c.arc, Math.atan2(7, d)) : c.arc)) continue;
-    let dmg = damage() * at.mult * (at.heavy ? 1.7 : 1) * rand(0.9, 1.1), tag = null;
+    let dmg = damage() * at.mult * (at.heavy ? 1.7 : 1) * rand(0.9, 1.1) * vsDead(a), tag = null;
+    // out of the smoke: the first blow is the one they never saw
+    if (hidden > 0) { dmg *= 2.5; tag = 'AMBUSH'; }
     // daggers reward getting behind a foe or catching one off balance
     if (c.light && (a.state === 'stagger' || a.state === 'recover' || Math.abs(angDiff(at.ang, a.ang)) < 1.1)) { dmg *= 2.6; tag = 'BACKSTAB'; }
     // spears punish a foe who is committed to an attack, and stop it cold
@@ -560,13 +671,16 @@ function playerStrike() {
     hitActor(a, Math.round(dmg), c.thrust ? at.ang : toA, { heavy: at.heavy, c, tag });
     any = true;
   }
+  hidden = 0;
   if (any) { const big = at.heavy || c.crush; hitstop = big ? 0.11 : c.light ? 0.03 : 0.055; shake = Math.max(shake, big ? 5.5 : c.light ? 1.2 : 2.5); }
 }
 function hitActor(a, dmg, ang, { heavy = false, c = WCLASS.sword, tag = null } = {}) {
-  if (a.team === 'bandit' && !hostile(a)) { G.f.banditWar = 1; G.f.duel = G.f.duel === 'won' ? 'won' : null; toast('THE CROWS DRAW STEEL', BLOOD); }
-  if (a.id === 'halvard' && !G.f.halvardWar) { G.f.halvardWar = 1; audio.sfx.moan(); }
-  if (a.team === 'wrecker' && !G.f.wreckWar) { G.f.wreckWar = 1; toast('THE WRECKERS REACH FOR THEIR HOOKS', BLOOD); }
-  if (a.kind === 'wight' && !G.f.wightWar) { G.f.wightWar = 1; G.f.met_wight = 1; audio.sfx.wail(); }
+  const n = a.npc && NPCS[a.npc];
+  if (n && n.immune && n.immune(G)) return;
+  if (!hostile(a) && !dormant(a)) {
+    if (n && n.foe) { G.f['war_' + a.npc] = 1; G.f['met_' + a.npc] = 1; n.provoked?.(G, A); audio.sfx.wail(); }
+    else if (a.team !== 'mon') { G.f['war_' + a.team] = 1; toast(WARCRY[a.team] || 'THEY DRAW STEEL', BLOOD); }
+  }
   const big = heavy || c.crush;
   // a ready foe turns aside blows that come from the front; flank them, wait for an opening, or break the guard
   const ready = a.state === 'chase' || a.state === 'idle' || (a.state === 'windup' && a.t > a.def.wind * 0.5);
@@ -578,7 +692,7 @@ function hitActor(a, dmg, ang, { heavy = false, c = WCLASS.sword, tag = null } =
   }
   // armoured from the front: get round it, or crack it with something heavy
   if (a.def.shell && !big && tag !== 'BACKSTAB' && Math.abs(angDiff(ang + Math.PI, a.ang)) < 1.3) { dmg = Math.max(1, Math.round(dmg * 0.15)); floater('SHELL', a.x, a.y - 24, '#b8bec6'); audio.sfx.block(); }
-  a.hp -= dmg; a.flash = 0.12;
+  a.hp -= dmg; a.flash = 0.12; if (a.hp > 0) cryOf(a, 'hurt');
   const kb = (heavy ? 190 : 120) * c.kb * (a.def.boss ? 0.3 : a.def.tough ? 0.5 : 1);
   a.kx = Math.cos(ang) * kb; a.ky = Math.sin(ang) * kb;
   if (a.state === 'idle' || a.state === 'home') { a.state = 'chase'; a.alert = 0.6; }
@@ -590,12 +704,10 @@ function hitActor(a, dmg, ang, { heavy = false, c = WCLASS.sword, tag = null } =
   floater(String(dmg), a.x + rand(-3, 3), a.y - 18, big || tag ? '#ffd870' : '#ffffff');
   burst(a.x, a.y - 7, big ? 12 : 7, { sp: 90, life: 0.4, c: a.def.blood, ang, g: 200 });
   audio.sfx[weapon().wood ? 'wood' : 'hit']();
-  if (a.id === 'varga' && G.f.duel === 'on' && !G.f.banditWar && a.hp <= a.maxhp * 0.35) {
-    a.hp = Math.max(a.hp, 1); a.state = 'idle'; G.f.duel = 'won'; G.f.crateGot = 1;
-    dlg = { npc: NPCS.varga, id: 'varga', actor: a, pages: [], pi: 0, chars: 0, options: null, sel: 0 }; mode = 'dialog'; P.atk = null;
-    play([['Varga', 'Enough! Enough. Hrrk. You hit like a falling tree.'], ['Varga', 'Take the smith\'s crate. I have no use for a dead man\'s pride. Crows - this one walks free.']], () => {
-      A.give('crate'); if (G.q.crate) A.journal('crate', 'I beat Varga in a duel and he gave up the crate. Time to bring it to Hedda.'); A.xp(90); showTopics();
-    });
+  // some will not fight to the death, if that was the bargain
+  if (n && n.yields && n.yields(G) && a.hp <= a.maxhp * 0.35) {
+    a.hp = Math.max(a.hp, 1); a.state = 'idle'; a.kx = a.ky = 0; n.onYield(G, A); P.atk = null;
+    if (mode === 'play') openDialog(a.npc, a);
     return;
   }
   if (a.hp <= 0) kill(a);
@@ -603,39 +715,14 @@ function hitActor(a, dmg, ang, { heavy = false, c = WCLASS.sword, tag = null } =
 function kill(a) {
   a.dead = true; a.state = 'dead'; a.t = 0.7;
   if (a.id) G.dead[a.id] = 1;
-  audio.sfx.kill();
+  audio.sfx.kill(); cryOf(a, 'die');
   burst(a.x, a.y - 6, 14, { sp: 80, life: 0.6, c: a.def.blood, g: 160 });
-  const roll = Math.random();
-  if (a.kind === 'wolf' && roll < 0.75) A.give('pelt');
-  if (['cutthroat', 'poacher', 'wrecker', 'ghoul', 'knight'].includes(a.kind)) A.give('gold', Math.floor(rand(5, 16)));
-  const r2 = Math.random();
-  if (a.kind === 'toad' && roll < 0.6) A.give('gland');
-  if (a.kind === 'boar') { if (roll < 0.65) A.give('tusk'); if (r2 < 0.6) A.give('hide'); }
-  if (a.kind === 'spider' && roll < 0.7) A.give('silk');
-  if (a.kind === 'crab' && roll < 0.75) A.give('shell');
-  if (a.kind === 'wisp' && roll < 0.85) A.give('dust');
-  if (['skeleton', 'bonebow', 'knight'].includes(a.kind) && r2 < 0.6) A.give('bone', a.kind === 'knight' ? 2 : 1);
-  if ((a.kind === 'drowned' || a.kind === 'wrecker') && r2 < 0.45) A.give('saltiron');
-  if ((a.kind === 'bandit' || a.kind === 'cutthroat') && r2 < 0.35) A.give('coal', 2);
-  if (a.id === 'ox') A.give('ingot', 3);
-  if (a.id === 'greymaw') A.give('tusk', 2);
-  if (a.id === 'nettle') { A.give('dust', 3); A.give('gland', 3); }
-  if (a.id === 'bosun') A.give('saltiron', 3);
-  if (a.id === 'carrow') { A.give('steel', 2); A.give('shell', 3); }
-  if (a.id === 'ox') { A.give('maul'); A.give('gold', 40); if (G.q.bounty) A.journal('bounty', 'The Ox is dead. Brann owes me for it.'); }
-  if (a.id === 'greymaw') { A.give('pelt', 3); if (G.q.bounty) A.journal('bounty', 'Greymaw is dead. Brann owes me for it.'); }
-  if (a.id === 'nettle') { A.give('draught', 3); A.give('gold', 50); if (G.q.bounty) A.journal('bounty', 'Old Nettle is dead. Brann owes me for it.'); }
-  if (a.id === 'bosun') { A.give('cagekey'); A.give('gold', 30); }
-  if (a.id === 'carrow') { A.give('gaff'); A.give('gold', 100); shake = 8; if (G.q.light) A.journal('light', G.f.light ? 'Mother Carrow is dead.' : 'Mother Carrow is dead. The lamp still burns green; with her gone, nothing stops me from simply breaking the green glass - or setting the true signal.'); }
-  if (a.kind === 'bandit' || a.kind === 'archer') A.give('gold', Math.floor(rand(5, 14)));
-  if (a.kind === 'skeleton' && roll < 0.6) A.give('gold', Math.floor(rand(3, 9)));
-  if (a.id === 'halvard') { G.f.halvard = 'slain'; A.give('charm'); if (G.q.brother) A.journal('brother', 'I cut Halvard down on the islet and took the tin charm from his throat. Jorun should have it.'); }
-  else if (a.kind === 'drowned') { if (roll < 0.3) A.give('herb'); else if (roll < 0.6) A.give('gold', Math.floor(rand(2, 7))); }
-  if (a.kind === 'varga') { A.give('gold', 40); if (!A.has('key')) A.give('key'); toast('THE CROWS\' CHEST IS UNGUARDED NOW', DIM); }
-  if (a.kind === 'wight') {
-    G.f.wight = 'slain'; shake = 8; audio.sfx.wail(); A.give('oathblade');
-    A.journal('bell', 'I destroyed Sir Aldric. The bell hangs silent. Osric owes me 150 gold.');
-  }
+  for (const [it, ch, n] of [...(LOOT[a.kind] || []), ...((a.id && LOOT[a.id]) || [])]) if (Math.random() < ch) A.give(it, n || 1);
+  const pu = PURSE[a.kind];
+  if (pu) { const g = Math.floor(rand(pu[0], pu[1] + 1)); if (g > 0) A.give('gold', g); }
+  if (a.def.boss) shake = 8;
+  ONKILL[a.kind]?.(G, A, a);
+  if (a.id) ONKILL[a.id]?.(G, A, a);
   A.xp(a.def.xp);
 }
 function hurtPlayer(a, dmg, ang) {
@@ -657,12 +744,11 @@ function hurtPlayer(a, dmg, ang) {
   dmg = Math.max(1, Math.round(dmg * 30 / (30 + armor() * 3.2)));
   G.p.hp -= dmg; P.hurtT = 0.25; P.inv = 0.45; P.atk = null;
   P.kx = Math.cos(ang) * 130; P.ky = Math.sin(ang) * 130;
-  shake = Math.max(shake, 4); hitstop = 0.05; audio.sfx.hurt();
+  shake = Math.max(shake, 4); hitstop = 0.05; audio.sfx.hurt(); if (a && a.kind && a.state === 'strike') cryOf(a, 'bite');
   floater(String(dmg), P.x, P.y - 20, '#ff6a6a');
   burst(P.x, P.y - 7, 8, { sp: 80, life: 0.4, c: '#a8323a', ang, g: 200 });
   if (G.p.hp <= 0) {
     G.p.hp = 0; P.dead = true; mode = 'dead'; card = { t: 0 }; audio.sfx.death();
-    if (G.f.duel === 'on') G.f.duel = null;
   }
 }
 function respawn() {
@@ -670,7 +756,8 @@ function respawn() {
   populate(true);
   for (const a of actors) if (!a.isNpc) { a.hp = a.maxhp; a.state = 'idle'; a.x = a.hx; a.y = a.hy; }
   G.seq = G.f.cryptOpen ? G.seq : [];
-  arrows = []; zones = []; snapCam(); mode = 'play'; card = null;
+  arrows = []; zones = []; snapCam(); mode = 'play'; card = null; hidden = 0;
+  if (siege || G.f.night === 'on') { actors = actors.filter((a) => !a.siege && !a.ally); siege = null; pendingSiege = true; }
 }
 function usePotion() {
   if (P.potionCd > 0 || G.p.hp >= maxHp()) return;
@@ -683,7 +770,7 @@ function consume(id) {
     const b = ITEMS[id].buff; A.take(id); G.buff = { ...(G.buff || {}), [b]: BUFFS[b].dur }; P.potionCd = 0.8; audio.sfx.drink();
     floater(BUFFS[b].name, P.x, P.y - 20, '#8ff0d8'); burst(P.x, P.y - 6, 10, { sp: 30, life: 0.8, c: ['#8ff0d8', '#ffffff'], up: -30 }); return;
   }
-  const heal = ITEMS[id].heal * (id === 'herb' && G.p.perks.herblore ? 2 : 1);
+  const heal = Math.round(ITEMS[id].heal * (id === 'herb' && G.p.perks.herblore ? 2 : 1) * (G.p.perks.vigil ? 1.33 : 1));
   A.take(id); G.p.hp = Math.min(maxHp(), G.p.hp + heal); P.potionCd = 0.8; audio.sfx.drink();
   floater('+' + heal, P.x, P.y - 20, '#8fe08f');
   burst(P.x, P.y - 6, 10, { sp: 30, life: 0.8, c: ['#8fe08f', '#c8ffc8'], up: -30 });
@@ -691,7 +778,9 @@ function consume(id) {
 
 function updatePlayer(dt) {
   if (G.buff) for (const k in G.buff) if (G.buff[k] > 0 && (G.buff[k] -= dt) <= 0) { delete G.buff[k]; toast(`${BUFFS[k].name} HAS WORN OFF`, DIM); }
-  const bog = world.tileAt(Math.floor(P.x / TS), Math.floor((P.y - 2) / TS)) === world.BOG;
+  const tileHere = world.tileAt(Math.floor(P.x / TS), Math.floor((P.y - 2) / TS)), bog = tileHere === world.BOG, sure = G.p.perks.surefoot || G.p.perks.straw;
+  const cold = (tileHere === world.SNOW || tileHere === world.ICE) && !sure && !buff('warm');
+  skillCd = Math.max(0, skillCd - dt); hidden = Math.max(0, hidden - dt); P.ring = Math.max(0, (P.ring || 0) - dt);
   let ix = input.dx, iy = input.dy;
   if (dt > 0) { P.vx = (P.x - (P.lx ?? P.x)) / dt; P.vy = (P.y - (P.ly ?? P.y)) / dt; P.lx = P.x; P.ly = P.y; }
   if (ix && iy) { ix *= Math.SQRT1_2; iy *= Math.SQRT1_2; }
@@ -732,7 +821,7 @@ function updatePlayer(dt) {
     if (P.blocking) P.blockT += dt;
     P.moving = !!(ix || iy);
     if (P.moving) {
-      const sp = 72 * (P.blocking ? 0.4 : 1) * (bog && !G.p.perks.fenwalker ? 0.6 : 1) * (P.slow > 0 ? 0.45 : 1);
+      const sp = 72 * (P.blocking ? 0.4 : 1) * (bog && !sure ? 0.6 : 1) * (cold ? 0.86 : 1) * (G.p.perks.lightfoot ? 1.1 : 1) * (P.slow > 0 ? 0.45 : 1);
       tryMove(P, ix * sp * dt, iy * sp * dt);
       if (!P.blocking) P.aim = Math.atan2(iy, ix);
       P.walkT += dt;
@@ -747,6 +836,7 @@ function updatePlayer(dt) {
         burst(P.x, P.y, 4, { sp: 25, life: 0.35, c: '#6a6258' });
       } else stFlash = 0.3;
     } else if (input.hit('potion')) usePotion();
+    else if (input.hit('skill')) useSkill();
     else if (input.hit('use')) { const u = nearestUse(); if (u) u.use(); }
   }
   P.stDelay -= dt * (G.p.perks.secondwind ? 1.8 : 1); P.slow = Math.max(0, (P.slow || 0) - dt);
@@ -839,19 +929,20 @@ function updateActor(a, dt) {
     if (kind === 'slam' || kind === 'leap') { a.tx = P.x + (P.vx || 0) * 0.25; a.ty = P.y + (P.vy || 0) * 0.25; if (blocked(a.tx, a.ty)) { a.tx = P.x; a.ty = P.y; } }
     if (kind === 'slam') zones.push({ x: a.tx, y: a.ty, r: 25, warn: a.t, max: a.t, dmg: Math.round(def.dmg * 1.3), src: a });
     if (kind === 'summon') a.sumCd = 16;
-    if (kind === 'charge') audio.sfx.growl();
+    if (kind !== 'summon' && kind !== 'blink') cryOf(a, 'atk');
   };
   a.wait = Math.max(0, a.wait - dt); a.dodgeCd = Math.max(0, (a.dodgeCd || 0) - dt); a.sumCd = Math.max(0, (a.sumCd || 0) - dt);
   switch (a.state) {
     case 'idle':
-      if (d < def.aggro * (a.kind === 'drowned' && G.p.perks.charm ? 0.5 : 1) && !P.dead) {
-        a.state = 'chase'; a.alert = 0.7; a.wait = rand(0.2, 0.7);
+      if (d < def.aggro * (def.bell && (G.p.perks.belldeaf || G.p.perks.straw) ? 0.6 : 1) && !P.dead && !(hidden > 0)) {
+        a.state = 'chase'; a.alert = 0.7; a.wait = rand(0.2, 0.7); a.growlT = rand(1.6, 3); cryOf(a, 'see');
         // one howl wakes the pack
         for (const o of actors) if (o !== a && (o.kind === a.kind || def.mini) && !o.isNpc && !o.dead && o.state === 'idle' && hostile(o) && !dormant(o) && Math.hypot(o.x - a.x, o.y - a.y) < 96) { o.state = 'chase'; o.alert = 0.7; o.wait = rand(0.5, 1.4); }
       }
       break;
     case 'chase': {
       // most things face you at once; an armoured crab turns slowly, and that is your opening
+      a.growlT = (a.growlT ?? rand(0.5, 2.5)) - dt; if (a.growlT <= 0) { a.growlT = rand(2.2, 5); cryOf(a, 'growl'); }
       if (def.turn) a.ang += clamp(angDiff(toP, a.ang), -def.turn * dt, def.turn * dt); else a.ang = toP;
       if (P.dead || d > def.aggro * 2.6 || world.zoneOf(a.x, a.y).id !== world.zoneOf(P.x, P.y).id || ((!def.boss || def.mini) && Math.hypot(a.x - a.hx, a.y - a.hy) > 320)) { a.state = 'home'; break; }
       if (def.dodge && P.atk && P.atk.t < 0.1 && d < weapon().reach + 12 && a.dodgeCd <= 0 && Math.random() < def.dodge * 0.5) {
@@ -970,7 +1061,7 @@ function updateActor(a, dt) {
       break;
     case 'home': {
       const hd = Math.hypot(a.hx - a.x, a.hy - a.y);
-      if (d < def.aggro * 0.7 && !P.dead) { a.state = 'chase'; break; }
+      if (d < def.aggro * 0.7 && !P.dead && !(hidden > 0)) { a.state = 'chase'; break; }
       if (hd < 6) { a.state = 'idle'; a.hp = a.maxhp; a.guard = def.guard || 0; break; }
       a.ang = Math.atan2(a.hy - a.y, a.hx - a.x); walk(a.ang, spd);
       break;
@@ -1000,7 +1091,8 @@ function updateHazards(dt) {
         if (a.dead || a.isNpc || dormant(a) || Math.hypot(ar.x - a.x, ar.y - (a.y - 6 - (a.def.fly ? 9 : 0))) > (a.def.r || 5) + 4) continue;
         // an arrow out of nowhere is worth two in a fight
         const unseen = a.state === 'idle' || a.state === 'home';
-        hitActor(a, Math.round(ar.dmg * (unseen ? 2 : 1)), ar.ang, { c: ar.c, tag: unseen ? 'AMBUSH' : null });
+        if (ar.ally && !a.siege) continue;
+        hitActor(a, Math.round(ar.dmg * (unseen ? 2 : 1) * (ar.ally ? 1 : vsDead(a))), ar.ang, { c: ar.c, tag: unseen ? 'AMBUSH' : null });
         if (unseen && !a.dead && hostile(a)) { a.state = 'chase'; a.alert = 0.7; }
         ar.life = 0; hitstop = 0.03; break;
       }
@@ -1023,12 +1115,15 @@ function updateHazards(dt) {
         z.life = 0.3; audio.sfx.heavy(); audio.sfx.wood(); shake = Math.max(shake, 6);
         burst(z.x, z.y - 2, 22, { sp: 120, life: 0.45, c: ['#8a7a6a', '#55463a', '#c8c0a8'], g: 160 });
         if (inside && P.rollT <= 0) { P.blocking = false; hurtPlayer(z.src, z.dmg, Math.atan2(P.y - z.y, P.x - z.x)); }
+        // your own powder does not care whose side it is on, but it likes them better
+        if (z.mine) { burst(z.x, z.y - 4, 30, { sp: 160, life: 0.5, c: ['#ffd870', '#f29b2c', '#55463a'], g: 120 }); for (const a of actors) if (!a.dead && !a.isNpc && Math.hypot(a.x - z.x, a.y - z.y) < z.r + (a.def.r || 5)) hitActor(a, z.mine, Math.atan2(a.y - z.y, a.x - z.x), { heavy: true, c: WCLASS.axe, tag: 'BLAST' }); }
       }
     } else {
       z.life -= dt;
-      if (z.pool && inside && P.rollT <= 0) {
+      if (z.pool === 'salt') { z.tick -= dt; if (z.tick <= 0) { z.tick = 0.5; for (const a of actors) if (!a.dead && !a.isNpc && isUndead(a.kind) && Math.hypot(a.x - z.x, a.y - z.y) < z.r) { a.hp -= 7; a.flash = 0.1; floater('7', a.x, a.y - 18, '#ffffff'); if (a.hp <= 0) kill(a); } } }
+      else if (z.pool && inside && P.rollT <= 0) {
         P.slow = 0.25; z.tick -= dt;
-        if (z.pool === 'poison' && z.tick <= 0) { z.tick = 0.6; const n = 4; G.p.hp = Math.max(1, G.p.hp - n); floater(String(n), P.x, P.y - 20, '#9fe060'); P.hurtT = 0.12; }
+        if (z.pool === 'poison' && z.tick <= 0) { z.tick = 0.6; const n = G.p.perks.straw ? 2 : 4; G.p.hp = Math.max(1, G.p.hp - n); floater(String(n), P.x, P.y - 20, '#9fe060'); P.hurtT = 0.12; }
       }
     }
   }
@@ -1039,8 +1134,7 @@ function updateHazards(dt) {
 function nearestUse() {
   let best = null, bd = 1e9;
   for (const a of actors) {
-    if (!a.npc || a.dead || hostile(a) || (a.id === 'varga' && G.f.duel === 'on')) continue;
-    if (a.kind === 'wight' && G.f.wight) continue;
+    if (!a.npc || a.dead || hostile(a) || siege) continue;
     const d = Math.hypot(a.x - P.x, a.y - P.y);
     if (d < 26 && d < bd) { bd = d; best = { label: a.sleeping ? 'WAKE' : 'TALK', x: a.x, y: a.y - 25, use: () => { if (a.sleeping) { a.sleeping = false; toast(`${NPCS[a.npc].name.toUpperCase()} WAKES, NOT GLADLY`, DIM); } a.wake = 40; openDialog(a.npc, a); } }; }
   }
@@ -1051,55 +1145,66 @@ function nearestUse() {
   return best;
 }
 function onHour(h) {
-  if (G.f.wight) return;
-  if (h >= 21 || h <= 4) {
-    const d = Math.hypot(P.x - px(PL.chapel[0]), P.y - py(PL.chapel[1]));
-    const vol = world.zoneOf(P.x, P.y).id === 'crypt' ? 1 : clamp(1.15 - d / 900, 0.25, 1);
-    audio.bell(vol);
-    if (h === 0) { setTimeout(() => audio.bell(vol), 2400); setTimeout(() => audio.bell(vol), 4800); }
-  }
-  if (h === 0 && !G.f.cryptOpen) {
-    for (const [ox, oy] of [[0, 2], [-1, 3], [1, 3]]) { const a = spawn('skeleton', px(PL.door[0] + ox), py(PL.door[1] + oy), { temp: true }); a.def = { ...a.def, aggro: 150 }; }
-    if (region === 'chapel') toast('MIDNIGHT. THE CRYPT DOOR GRINDS OPEN.', '#9ff4ff');
-  }
+  if (chap().quiet) return;
+  // the abbey rings the hours, as long as there is someone left to ring them
+  if (h === 6 || h === 12 || h === 18 || h === 0) { const d = Math.hypot(P.x - px(PL.abbey[0]), P.y - py(PL.abbey[1])); if (world.zoneOf(P.x, P.y).id === 'main') audio.bell(clamp(1.1 - d / 1400, 0.15, 1)); }
 }
 function worldEvents(dt) {
-  const prev = G.time;
-  G.time += dt * 2;
-  if (G.time >= 1440) { G.time -= 1440; G.day++; G.weather = Math.random() < 0.3 ? 'rain' : 'clear'; audio.setRain(G.weather === 'rain'); }
+  const prev = G.time, C = chap();
+  if (!siege) G.time += dt * 2;
+  if (G.time >= 1440) { G.time -= 1440; G.day++; G.weather = Math.random() < (C.rain ?? 0.3) ? 'rain' : 'clear'; audio.setRain(G.weather === 'rain'); }
   const h = hour();
   if (h !== lastHour) { if (lastHour >= 0 && Math.floor(prev / 60) !== Math.floor(G.time / 60)) onHour(h); lastHour = h; }
 
-  const open = !!G.f.entered;
-  if (open !== gatesOpen) { gatesOpen = open; for (const [gx, gy] of world.GATES) world.setSolid(gx, gy, !open); }
-  if (!G.f.entered && world.regionAt(P.x, P.y) === 'village') {
-    G.f.entered = 'sneak';
-    A.journal('gate', 'I slipped into Mournstead through the rotten palisade on the fen side. Nobody stopped me.', 'done'); A.xp(50);
+  // every gate has its own price
+  for (const d of world.DOORS) { const open = !!GATE[d.id]?.(G); if (d.open !== open) { d.open = open; for (const [gx, gy] of d.tiles) world.setSolid(gx, gy, !open); } }
+  // some people speak first
+  for (const a of actors) {
+    if (!a.npc || a.dead || a.sleeping || G.f['met_' + a.npc]) continue;
+    const n = NPCS[a.npc];
+    if (n.hail && !hostile(a) && (!n.hailIf || n.hailIf(G)) && Math.hypot(a.x - P.x, a.y - P.y) < n.hail) { openDialog(a.npc, a); return; }
   }
-  const near = (id, r) => { const a = actors.find((o) => o.id === id && !o.dead); return a && Math.hypot(a.x - P.x, a.y - P.y) < r ? a : null; };
-  if (!G.f.met_sentry && !G.f.banditWar) { const a = near('sentry', 44); if (a) openDialog('sentry', a); }
-  if (!G.f.met_lookout && !G.f.wreckWar) { const a = near('lookout', 46); if (a) openDialog('lookout', a); }
-  // past the skull-pikes without the password, anyone who sees you raises the camp. They see less at night.
-  if (region === 'rock' && !G.f.wreckIn && !G.f.wreckWar && P.y < py(19) && actors.some((a) => a.team === 'wrecker' && !a.dead && Math.hypot(a.x - P.x, a.y - P.y) < (isNight() ? 34 : 92))) {
-    G.f.wreckWar = 1; toast('"STRANGER IN THE CAMP!"', BLOOD); audio.sfx.growl();
+  watchT += dt;
+  if (watchT > 0.2) {
+    watchT = 0;
+    for (const w of WATCH) {
+      if (!w.repeat && G.f['w_' + w.id]) continue;
+      if (!w.when(G, A)) continue;
+      if (!w.repeat) G.f['w_' + w.id] = 1;
+      w.run(G, A);
+      if (mode !== 'play' || fade) return;
+    }
   }
-  if (!G.f.met_wight && !G.f.wightWar && !G.f.wight) { const a = near('wight', 60); if (a) { audio.sfx.wail(); openDialog('wight', a); } }
-  if (G.f.wight === 'rest') { const a = actors.find((o) => o.kind === 'wight' && !o.dead); if (a) { a.dead = true; a.state = 'dead'; a.t = 2.5; G.dead.wight = 1; burst(a.x, a.y - 14, 40, { sp: 40, life: 2, c: ['#9ff4ff', '#d8faff'], up: -25 }); } }
+  if (pendingEnd && mode === 'play' && !fade) { const n = pendingEnd; pendingEnd = false; return showEnding(n); }
+  if (pendingSiege && mode === 'play' && !fade) { pendingSiege = false; armSiege(); return; }
+  if (siege) updateSiege(dt);
+  // the chapters turn by themselves, when their time has come
+  if (mode === 'play' && !fade && !siege) { const nx = C.next(G); if (nx) return setChapter(nx); }
 
   const r = world.regionAt(P.x, P.y);
-  if (r !== region) { regionT += dt; if (regionT > 0.6) { region = r; regionT = 0; areaShow = 4; } } else regionT = 0;
+  if (r !== region) { regionT += dt; if (regionT > 0.6) { region = r; regionT = 0; areaShow = 4; G.seen[r] = 1; } } else regionT = 0;
 }
 
 // ---------------------------------------------------------------- menu
-const TABS = ['CHARACTER', 'PACK', 'JOURNAL', 'PERKS'];
-const PERK_IDS = Object.keys(PERKS);
-const STATS = [['str', 'STRENGTH', 'Harder blows.'], ['vit', 'VITALITY', 'More health.'], ['end', 'ENDURANCE', 'More stamina.']];
-const packList = () => Object.keys(G.inv).filter((k) => k !== 'gold' && G.inv[k] > 0);
+const TABS = [['STATUS', 'tabChar'], ['PACK', 'tabPack'], ['QUESTS', 'tabQuest'], ['SKILLS', 'tabSkill'], ['MAP', 'tabMap']];
+const STATS = [['str', 'STRENGTH', 'Harder blows.', 'sword'], ['vit', 'VITALITY', 'More health.', 'heart'], ['end', 'ENDURANCE', 'More stamina.', 'bolt']];
+const QGROUPS = [['MAIN', 'main'], ['SIDE', 'side'], ['DONE', 'done']], SGROUPS = [['PERKS', 'star'], ['CALLING', 'tabFac'], ['TRADES', 'ingot']];
+const packList = (cat = 0) => Object.keys(G.inv).filter((k) => k !== 'gold' && G.inv[k] > 0 && ITEMS[k] && CATS[cat][2](ITEMS[k]));
+const isDone = (q) => G.q[q].state === 'done' || G.q[q].state === 'failed';
+const questList = (g) => G.qorder.filter((q) => QUESTS[q] && (g === 2 ? isDone(q) : !isDone(q) && (g === 0) === !!QUESTS[q].main));
+const perkList = (g) => Object.keys(PERKS).filter((p) => (g === 0 ? !PERKS[p].fac : PERKS[p].fac === G.fac));
+const groupsOf = (tab) => (tab === 1 ? CATS.map(([n, ic]) => [n, ic]) : tab === 2 ? QGROUPS : tab === 3 ? SGROUPS : null);
+const menuCount = () => (menu.tab === 0 ? 3 : menu.tab === 1 ? packList(menu.grp).length : menu.tab === 2 ? questList(menu.grp).length : menu.tab === 3 ? (menu.grp === 2 ? 3 : perkList(menu.grp).length) : 0);
+function openMenu(tab = 0) { mode = 'menu'; menu = { tab, sel: 0, grp: 0 }; pause = null; audio.sfx.open(); }
 function updateMenu() {
   if (input.hit('menu') || input.hit('back')) { mode = 'play'; menu = null; audio.sfx.select(); return; }
-  if (input.hit('left')) { menu.tab = (menu.tab + TABS.length - 1) % TABS.length; menu.sel = 0; audio.sfx.select(); }
-  if (input.hit('right')) { menu.tab = (menu.tab + 1) % TABS.length; menu.sel = 0; audio.sfx.select(); }
-  const n = menu.tab === 0 ? 3 : menu.tab === 1 ? packList().length : menu.tab === 2 ? G.qorder.length : PERK_IDS.length;
+  const tabTo = (d) => { menu.tab = (menu.tab + TABS.length + d) % TABS.length; menu.sel = 0; menu.grp = 0; audio.sfx.select(); };
+  if (input.hit('roll')) tabTo(-1);
+  if (input.hit('block')) tabTo(1);
+  const gs = groupsOf(menu.tab), ng = gs ? gs.length : 0;
+  if (input.hit('left')) { if (ng) { menu.grp = (menu.grp + ng - 1) % ng; menu.sel = 0; audio.sfx.select(); } else tabTo(-1); }
+  if (input.hit('right')) { if (ng) { menu.grp = (menu.grp + 1) % ng; menu.sel = 0; audio.sfx.select(); } else tabTo(1); }
+  const n = menuCount();
   if (n) {
     if (input.hit('up')) { menu.sel = (menu.sel + n - 1) % n; audio.sfx.select(); }
     if (input.hit('down')) { menu.sel = (menu.sel + 1) % n; audio.sfx.select(); }
@@ -1108,11 +1213,189 @@ function updateMenu() {
   if (menu.tab === 0) {
     if (G.p.lp > 0) { G.p[STATS[menu.sel][0]]++; G.p.lp--; if (menu.sel === 1) G.p.hp += 10; audio.sfx.pick(); } else audio.sfx.deny();
   } else if (menu.tab === 1 && n) {
-    const id = packList()[menu.sel], it = ITEMS[id];
+    const id = packList(menu.grp)[menu.sel], it = ITEMS[id];
     if (it.type === 'weapon' || it.type === 'armor' || it.type === 'head') { A.equip(id); audio.sfx.open(); }
-    else if (it.type === 'use' && (it.buff || G.p.hp < maxHp())) { consume(id); menu.sel = Math.min(menu.sel, packList().length - 1); }
+    else if (it.type === 'use' && (it.buff || G.p.hp < maxHp())) { consume(id); menu.sel = Math.max(0, Math.min(menu.sel, packList(menu.grp).length - 1)); }
     else audio.sfx.deny();
   }
+}
+
+// ---------------------------------------------------------------- pause (Esc)
+const PAUSE = ['RESUME', 'CHARACTER & PACK', 'JOURNAL', 'MAP', 'SOUND', 'VOICES', 'SAVE GAME', 'QUIT TO TITLE'];
+function updatePause() {
+  const n = PAUSE.length;
+  if (input.hit('back') || input.hit('menu')) { mode = 'play'; pause = null; audio.sfx.select(); return; }
+  if (input.hit('up')) { pause.sel = (pause.sel + n - 1) % n; audio.sfx.select(); }
+  if (input.hit('down')) { pause.sel = (pause.sel + 1) % n; audio.sfx.select(); }
+  if (!(input.hit('act') || input.hit('use'))) return;
+  audio.sfx.select();
+  const k = PAUSE[pause.sel];
+  if (k === 'RESUME') { mode = 'play'; pause = null; }
+  else if (k === 'CHARACTER & PACK') openMenu(0);
+  else if (k === 'JOURNAL') openMenu(2);
+  else if (k === 'MAP') openMenu(4);
+  else if (k === 'SOUND') audio.toggleMute();
+  else if (k === 'VOICES') voice.toggle();
+  else if (k === 'SAVE GAME') { save(); pause.msg = anyHostileNear(150) ? 'SAVED (YOU WILL WAKE AT YOUR LAST FIRE)' : 'SAVED'; }
+  else if (k === 'QUIT TO TITLE') { save(); hasSave = true; mode = 'title'; pause = null; siege = null; }
+}
+function drawPause() {
+  const w = 300, h = 132, x = (W - w) >> 1, y = (H - h) >> 1;
+  ctx.fillStyle = 'rgba(5,4,10,0.66)'; ctx.fillRect(0, 0, W, H);
+  panel(x, y, w, h);
+  drawText(ctx, 'RUESTELI', x + 12, y + 9, GOLD, { scale: 2 });
+  drawText(ctx, `${headOf(G.ch)} · DAY ${G.day}`, x + 12, y + 27, DIM);
+  ctx.fillStyle = '#2a2230'; ctx.fillRect(x + 6, y + 37, w - 12, 1); ctx.fillRect(x + 128, y + 42, 1, h - 50);
+  PAUSE.forEach((k, i) => {
+    const sel = i === pause.sel, yy = y + 44 + i * 10;
+    if (sel) { ctx.fillStyle = '#2a2230'; ctx.fillRect(x + 6, yy - 2, 118, 9); ctx.fillStyle = GOLD; ctx.fillRect(x + 9, yy, 1, 5); ctx.fillRect(x + 10, yy + 1, 1, 3); ctx.fillRect(x + 11, yy + 2, 1, 1); }
+    const state = k === 'SOUND' ? (audio.isMuted() ? ': OFF' : ': ON') : k === 'VOICES' ? (voice.on ? ': ON' : ': OFF') : '';
+    drawText(ctx, k + state, x + 16, yy, sel ? '#ffffff' : BONE);
+  });
+  const keys = [['WASD / ARROWS', 'MOVE'], ['SPACE', 'ATTACK (IN RHYTHM)'], ['K / SHIFT', 'ROLL'], ['L / C', 'BLOCK'], ['E', 'USE, TALK'], ['Q', 'HEAL'], ['R', 'CALLING SKILL'], ['TAB', 'CHARACTER, PACK, MAP']];
+  keys.forEach(([a, b], i) => { drawText(ctx, a, x + 136, y + 44 + i * 9, GOLD); drawText(ctx, b, x + 198, y + 44 + i * 9, DIM); });
+  if (pause.msg) drawText(ctx, pause.msg, x + 136, y + h - 12, '#9fc8a0');
+}
+
+// ---------------------------------------------------------------- trade and teaching: not talk, a counter
+const SHOPTABS = [['BUY', 'buy'], ['SELL', 'sell'], ['LEARN', 'learn']];
+const shopTabs = () => [...(goodsOf(shop.npc).length ? [0, 1] : []), ...(lessonsOf(shop.npc).length ? [2] : [])];
+const priceOf = (p) => Math.max(1, Math.round(p * (G.p.perks.haggler ? 0.8 : 1)));
+const sellFor = (id) => Math.max(1, Math.round(worth(id) * (G.p.perks.haggler ? 1.2 : 1)));
+const sellList = () => Object.keys(G.inv).filter((k) => G.inv[k] > 0 && ITEMS[k] && worth(k) > 0 && !((k === G.p.weapon || k === G.p.armor || k === G.p.head) && G.inv[k] < 2));
+const isGear = (it) => it.type === 'weapon' || it.type === 'armor' || it.type === 'head';
+const shopRows = () => (shop.tab === 0 ? goodsOf(shop.npc) : shop.tab === 1 ? sellList() : lessonsOf(shop.npc));
+function openShop(id, actor, tab) {
+  shop = { id, npc: NPCS[id], actor, tab, sel: 0, msg: '', msgT: 0 };
+  if (!shopTabs().includes(tab)) shop.tab = shopTabs()[0];
+  dlg = null; mode = 'shop'; audio.sfx.open();
+}
+// a calling teaches its own for nothing
+const goldOf = (L) => (!L.gold || (L.own && G.fac === L.own) ? 0 : L.half && L.half(G) ? Math.round(L.gold / 2) : L.gold);
+function lessonState(L) {
+  if (L.fac && G.fac !== L.fac) return [false, `ONLY FOR ${FACTIONS[L.fac].name.toUpperCase()}`];
+  if (L.rank && rankOf(G) < L.rank) return [false, `REQUIRES THE RANK OF ${FACTIONS[G.fac].ranks[L.rank]}`];
+  if (L.need && !L.need(G)) return [false, L.needText || 'NOT YET'];
+  if ((L.cost || 0) > G.p.lp) return [false, `NEEDS ${L.cost} LEARNING POINT${L.cost > 1 ? 'S' : ''} (YOU HAVE ${G.p.lp})`];
+  if (goldOf(L) > G.inv.gold) return [false, 'NOT ENOUGH BATZEN'];
+  return [true, ''];
+}
+function updateShop(dt) {
+  shop.msgT = Math.max(0, shop.msgT - dt);
+  const tabs = shopTabs();
+  if (input.hit('back') || input.hit('menu') || !tabs.length) { const { id, actor } = shop; shop = null; audio.sfx.select(); openDialog(id, actor); return; }
+  if (!tabs.includes(shop.tab)) { shop.tab = tabs[0]; shop.sel = 0; }
+  const step = (d) => { shop.tab = tabs[(tabs.indexOf(shop.tab) + tabs.length + d) % tabs.length]; shop.sel = 0; audio.sfx.select(); };
+  if (input.hit('left')) step(-1);
+  if (input.hit('right')) step(1);
+  const rows = shopRows(), n = rows.length;
+  shop.sel = clamp(shop.sel, 0, Math.max(0, n - 1));
+  if (n && input.hit('up')) { shop.sel = (shop.sel + n - 1) % n; audio.sfx.select(); }
+  if (n && input.hit('down')) { shop.sel = (shop.sel + 1) % n; audio.sfx.select(); }
+  if (!n || !(input.hit('act') || input.hit('use'))) return;
+  const r = rows[shop.sel], say = (m, bad) => { shop.msg = m; shop.msgT = 2.2; shop.bad = bad; audio.sfx[bad ? 'deny' : 'coin'](); };
+  if (shop.tab === 0) {
+    const it = ITEMS[r.item], p = priceOf(r.price);
+    if (isGear(it) && G.inv[r.item]) return say('YOU ALREADY OWN ONE', true);
+    if (G.inv.gold < p) return say('NOT ENOUGH BATZEN', true);
+    G.inv.gold -= p; G.inv[r.item] = (G.inv[r.item] || 0) + (r.n || 1); say(`BOUGHT: ${it.name.toUpperCase()}${r.n > 1 ? ' X' + r.n : ''}`);
+  } else if (shop.tab === 1) {
+    const p = sellFor(r); G.inv[r]--; if (G.inv[r] <= 0) delete G.inv[r]; G.inv.gold += p; say(`SOLD FOR ${p}`);
+  } else {
+    const [ok, why] = lessonState(r);
+    if (!ok) return say(why, true);
+    G.inv.gold -= goldOf(r);
+    if (r.perk) A.learn(r.perk, r.cost || 0); else if (r.trade) A.trade(r.trade); else if (r.cap) A.cap(r.cap, r.to);
+    r.then?.(G, A); shop.msg = ''; toasts = toasts.slice(-1);
+  }
+}
+const statLine = (it) => (it.type === 'weapon' ? `${(WCLASS[it.cls] || WCLASS.sword).label} · DAMAGE ${it.dmg} · REACH ${it.reach}` : it.type === 'armor' || it.type === 'head' ? `ARMOUR ${it.def}` : it.type === 'use' ? (it.buff ? `LASTS ${BUFFS[it.buff].dur} SECONDS` : `HEALS ${it.heal}`) : it.type === 'mat' ? 'MATERIAL' : it.type === 'ammo' ? 'AMMUNITION' : it.type === 'quest' ? 'YOU CANNOT SELL OR LOSE THIS' : '');
+function compare(it) {
+  const cur = it.type === 'weapon' ? weapon().dmg : it.type === 'armor' ? ITEMS[G.p.armor].def : it.type === 'head' ? (G.p.head ? ITEMS[G.p.head].def : 0) : null, v = it.type === 'weapon' ? it.dmg : it.def;
+  return cur === null ? null : v > cur ? [`+${v - cur} OVER WHAT YOU CARRY`, '#9fc8a0'] : v < cur ? [`${v - cur} UNDER WHAT YOU CARRY`, '#c88a6a'] : ['EQUAL TO WHAT YOU CARRY', DIM];
+}
+function itemCard(it, rx, y0, wd, id) {
+  ctx.drawImage(art.icon[it.icon], rx, y0 - 1, 16, 16);
+  drawText(ctx, it.name, rx + 21, y0, GOLD);
+  drawText(ctx, statLine(it), rx + 21, y0 + 9, BONE);
+  let yy = y0 + 22;
+  const cmp = isGear(it) && !(id === G.p.weapon || id === G.p.armor || id === G.p.head) ? compare(it) : null;
+  if (cmp) { drawText(ctx, cmp[0], rx, yy, cmp[1]); yy += 11; }
+  wrap(it.desc || '', wd).forEach((ln, i) => drawText(ctx, ln, rx, yy + i * 8, DIM));
+}
+function chips(list, sel, x, y, counts) {
+  let tx = x;
+  list.forEach(([name, ic], i) => {
+    const on = i === sel, label = on ? name + (counts ? ` ${counts[i]}` : '') : (counts && counts[i] ? String(counts[i]) : ''), tw = 13 + (label ? textWidth(label) + 3 : 0);
+    ctx.fillStyle = on ? '#3a3040' : '#1e1824'; ctx.fillRect(tx, y, tw, 12);
+    if (on) { ctx.fillStyle = GOLD; ctx.fillRect(tx, y + 11, tw, 1); }
+    ctx.globalAlpha = on ? 1 : counts && !counts[i] ? 0.25 : 0.6; ctx.drawImage(art.icon[ic] || art.icon.catAll, tx + 2, y + 2); ctx.globalAlpha = 1;
+    if (label) drawText(ctx, label, tx + 12, y + 3, on ? '#ffffff' : DIM);
+    tx += tw + 3;
+  });
+}
+function listRows(rows, sel, x, y, wd, max, draw) {
+  const top = clamp(sel - (max >> 1), 0, Math.max(0, rows.length - max));
+  rows.slice(top, top + max).forEach((r, j) => {
+    const i = top + j, on = i === sel, yy = y + j * 10;
+    if (on) { ctx.fillStyle = '#2a2230'; ctx.fillRect(x, yy - 2, wd, 9); ctx.fillStyle = GOLD; ctx.fillRect(x, yy - 2, 1, 9); }
+    draw(r, x + 4, yy, on, i);
+  });
+  if (top > 0) drawText(ctx, '^', x + wd - 6, y - 7, DIM);
+  if (top + max < rows.length) drawText(ctx, 'V', x + wd - 6, y + max * 10 - 2, DIM);
+}
+function coin(x, y, n, col = GOLD) { ctx.drawImage(art.icon.gold, x - 7, y - 1); drawText(ctx, String(n), x - 10, y, col, { align: 'right' }); }
+function drawShop() {
+  const w = 404, h = 206, x = (W - w) >> 1, y = (H - h) >> 1, tabs = shopTabs(), rows = shopRows();
+  ctx.fillStyle = 'rgba(5,4,10,0.66)'; ctx.fillRect(0, 0, W, H);
+  panel(x, y, w, h);
+  drawText(ctx, shop.npc.name.toUpperCase(), x + 10, y + 8, GOLD);
+  coin(x + w - 10, y + 8, G.inv.gold);
+  drawText(ctx, `LEARNING POINTS ${G.p.lp}`, x + w - 60, y + 8, G.p.lp ? '#9fc8e0' : '#5a5262', { align: 'right' });
+  ctx.fillStyle = '#2a2230'; ctx.fillRect(x + 6, y + 19, w - 12, 1);
+  chips(tabs.map((t) => SHOPTABS[t]), tabs.indexOf(shop.tab), x + 8, y + 23);
+  const y0 = y + 42, lw = 190, rx = x + lw + 18, rw = w - lw - 28;
+  ctx.fillStyle = '#2a2230'; ctx.fillRect(x + lw + 10, y0 - 4, 1, h - 62);
+  if (!rows.length) drawText(ctx, shop.tab === 1 ? 'YOU CARRY NOTHING THEY WOULD PAY FOR.' : 'NOTHING.', x + 12, y0, DIM);
+  if (shop.tab === 0) {
+    listRows(rows, shop.sel, x + 8, y0, lw, 14, (r, lx, yy, on) => {
+      const it = ITEMS[r.item], own = isGear(it) && G.inv[r.item], p = priceOf(r.price), can = G.inv.gold >= p && !own;
+      ctx.globalAlpha = own ? 0.4 : 1; ctx.drawImage(art.icon[it.icon], lx, yy - 1); ctx.globalAlpha = 1;
+      drawText(ctx, it.name + (r.n > 1 ? ` X${r.n}` : ''), lx + 12, yy, own ? '#5a5262' : on ? '#ffffff' : BONE);
+      if (own) drawText(ctx, 'OWNED', x + lw + 2, yy, '#5a5262', { align: 'right' }); else coin(x + lw + 4, yy, p, can ? GOLD : BLOOD);
+    });
+    const r = rows[shop.sel]; if (r) { itemCard(ITEMS[r.item], rx, y0, rw, r.item); if (G.inv[r.item]) drawText(ctx, `YOU CARRY ${G.inv[r.item]}`, rx, y + h - 34, DIM); }
+  } else if (shop.tab === 1) {
+    listRows(rows, shop.sel, x + 8, y0, lw, 14, (id, lx, yy, on) => {
+      const it = ITEMS[id];
+      ctx.drawImage(art.icon[it.icon], lx, yy - 1);
+      drawText(ctx, it.name + (G.inv[id] > 1 ? ` X${G.inv[id]}` : ''), lx + 12, yy, on ? '#ffffff' : BONE); coin(x + lw + 4, yy, sellFor(id));
+    });
+    const id = rows[shop.sel]; if (id) itemCard(ITEMS[id], rx, y0, rw, id);
+  } else {
+    listRows(rows, shop.sel, x + 8, y0, lw, 14, (L, lx, yy, on) => {
+      const [ok] = lessonState(L), ic = L.perk ? PERKS[L.perk].icon : TRADES[L.trade || L.cap].icon, name = L.perk ? PERKS[L.perk].name : L.trade ? TRADES[L.trade].name : `${TRADES[L.cap].name}: ${RANKS[L.to]}`;
+      ctx.globalAlpha = ok ? 1 : 0.45; ctx.drawImage(art.icon[ic] || art.icon.star, lx, yy - 1); ctx.globalAlpha = 1;
+      drawText(ctx, name, lx + 12, yy, !ok ? '#6a6272' : on ? '#ffffff' : BONE);
+      if (goldOf(L)) coin(x + lw + 4, yy, goldOf(L), G.inv.gold >= goldOf(L) ? GOLD : BLOOD); else if (L.cost) drawText(ctx, `${L.cost} LP`, x + lw + 2, yy, G.p.lp >= L.cost ? '#9fc8e0' : BLOOD, { align: 'right' });
+    });
+    const L = rows[shop.sel];
+    if (L) {
+      const [ok, why] = lessonState(L), ic = L.perk ? PERKS[L.perk].icon : TRADES[L.trade || L.cap].icon;
+      ctx.drawImage(art.icon[ic] || art.icon.star, rx, y0 - 1, 16, 16);
+      drawText(ctx, L.perk ? PERKS[L.perk].name : L.trade ? TRADES[L.trade].name : `${TRADES[L.cap].name}: ${RANKS[L.to]}`, rx + 21, y0, GOLD);
+      drawText(ctx, L.perk ? 'A SKILL, FOR GOOD' : L.trade ? 'A TRADE: MAKE YOUR OWN GEAR' : 'THE NEXT STEP IN YOUR TRADE', rx + 21, y0 + 9, BONE);
+      const desc = L.perk ? PERKS[L.perk].desc : L.trade ? (L.line || '') + ` You will work at ${TRADES[L.trade].place.toLowerCase()}.` : L.line || `Lets you rise to ${RANKS[L.to].toLowerCase()} and make what a ${RANKS[L.to].toLowerCase()} makes.`;
+      let yy = y0 + 24; wrap(desc, rw).forEach((ln) => { drawText(ctx, ln, rx, yy, DIM); yy += 8; });
+      yy += 6; drawText(ctx, 'COSTS', rx, yy, '#8a7a4a');
+      drawText(ctx, [L.cost ? `${L.cost} LEARNING POINT${L.cost > 1 ? 'S' : ''}` : '', goldOf(L) ? `${goldOf(L)} BATZEN` : ''].filter(Boolean).join(' AND ') || (L.gold ? 'NOTHING: YOU ARE OF THE CALLING' : 'NOTHING'), rx + 34, yy, BONE);
+      if (!ok) drawText(ctx, why, rx, yy + 11, BLOOD);
+    }
+  }
+  ctx.fillStyle = '#2a2230'; ctx.fillRect(x + 6, y + h - 17, w - 12, 1);
+  if (shop.msgT > 0) drawText(ctx, shop.msg, x + 10, y + h - 11, shop.bad ? BLOOD : '#9fc8a0');
+  else drawText(ctx, rows.length ? `[SPACE] ${SHOPTABS[shop.tab][0]}` : '', x + 10, y + h - 11, GOLD);
+  drawText(ctx, (tabs.length > 1 ? '[A/D] SWITCH · ' : '') + '[ESC] BACK', x + w - 10, y + h - 11, DIM, { align: 'right' });
 }
 
 // ---------------------------------------------------------------- trades
@@ -1135,14 +1418,17 @@ function updateCraft() {
   audio.sfx[t === 'smith' ? 'block' : t === 'alch' ? 'drink' : 'wood'](); if (t === 'smith') audio.sfx.parry();
   A.give(r[2], r[3]);
   G.p.cpts[t] = (G.p.cpts[t] || 0) + r[5];
-  while (G.p.craft[t] < 3 && G.p.cpts[t] >= RANK_AT[G.p.craft[t] + 1]) { G.p.craft[t]++; toast(`${TRADES[t].name}: YOU ARE NOW A ${RANKS[G.p.craft[t]]}`, GOLD); audio.sfx.level(); }
+  rankUp(t);
 }
+// a trade teaches itself up to a point; past that, somebody has to show you
+function rankUp(t) { while (G.p.craft[t] < Math.min(3, G.p.cap[t] || 1) && (G.p.cpts[t] || 0) >= RANK_AT[G.p.craft[t] + 1]) { G.p.craft[t]++; toast(`${TRADES[t].name}: YOU ARE NOW A ${RANKS[G.p.craft[t]]}`, GOLD); audio.sfx.level(); } }
+const capped = (t) => G.p.craft[t] < 3 && G.p.craft[t] >= (G.p.cap[t] || 1) && (G.p.cpts[t] || 0) >= RANK_AT[G.p.craft[t] + 1];
 function drawCraft() {
   const w = 288, h = 156, x = (W - w) >> 1, y = (H - h) >> 1, t = craft.t, T = TRADES[t], rank = G.p.craft[t], list = recipesOf(t);
   ctx.fillStyle = 'rgba(5,4,10,0.6)'; ctx.fillRect(0, 0, W, H);
   panel(x, y, w, h);
   drawText(ctx, T.name, x + 10, y + 7, GOLD);
-  drawText(ctx, rank < 3 ? `${RANKS[rank]} · ${G.p.cpts[t] || 0} / ${RANK_AT[rank + 1]} TO ${RANKS[rank + 1]}` : 'MASTER', x + w - 10, y + 7, BONE, { align: 'right' });
+  drawText(ctx, rank >= 3 ? 'MASTER' : capped(t) ? `${RANKS[rank]} · ${TRADES[t].master.toUpperCase()} CAN TEACH YOU MORE` : `${RANKS[rank]} · ${G.p.cpts[t] || 0} / ${RANK_AT[rank + 1]} TO ${RANKS[rank + 1]}`, x + w - 10, y + 7, capped(t) ? GOLD : BONE, { align: 'right' });
   ctx.fillStyle = '#2a2230'; ctx.fillRect(x + 6, y + 17, w - 12, 1);
   const cy0 = y + 24, top = clamp(craft.sel - 5, 0, Math.max(0, list.length - 12));
   list.slice(top, top + 12).forEach((r, j) => {
@@ -1155,7 +1441,7 @@ function drawCraft() {
   drawText(ctx, it.name, rx, cy0, locked ? BONE : GOLD);
   if (locked) {
     drawText(ctx, `REQUIRES ${RANKS[r[1]]}`, rx, cy0 + 10, BLOOD);
-    wrap('You are not yet good enough to attempt this. Make other things first; the trade teaches itself.', 124).forEach((ln, i) => drawText(ctx, ln, rx, cy0 + 24 + i * 8, '#5a5262'));
+    wrap(capped(t) ? `You have gone as far as you can alone. ${TRADES[t].master} keep the rest of this trade.` : 'You are not yet good enough to attempt this. Make other things first; the trade teaches itself.', 124).forEach((ln, i) => drawText(ctx, ln, rx, cy0 + 24 + i * 8, '#5a5262'));
   } else {
     const stat = it.type === 'weapon' ? `${(WCLASS[it.cls] || WCLASS.sword).label} · DAMAGE ${it.dmg} · REACH ${it.reach}` : it.type === 'armor' || it.type === 'head' ? `ARMOUR ${it.def}` : it.buff ? `LASTS ${BUFFS[it.buff].dur} SECONDS` : it.heal ? `HEALS ${it.heal}` : 'MATERIAL';
     drawText(ctx, stat, rx, cy0 + 10, BONE);
@@ -1184,12 +1470,13 @@ function startGame(fresh) {
   const at = fresh ? G.rest : G.pos || G.rest;
   P.x = at.x; P.y = at.y; P.dead = false; P.st = maxSt(); P.atk = null; P.rollT = 0; P.hpLag = G.p.hp;
   if (G.p.hp <= 0) G.p.hp = maxHp();
-  gatesOpen = null; lastHour = hour(); region = ''; toasts = [];
+  for (const d of world.DOORS) d.open = undefined;
+  lastHour = hour(); region = ''; toasts = []; siege = null; shop = null; pause = null; hidden = 0; skillCd = 0; arrows = []; zones = [];
+  if (G.f.night === 'on') pendingSiege = true;
   buildThings(); populate(false); snapCam();
   audio.setRain(G.weather === 'rain');
   if (fresh) {
-    card = { lines: ['THE SHIP WENT DOWN OFF THE GREY COAST.', 'YOU WASHED ASHORE WITH NOTHING. NO COIN. NO BLADE.', 'NO NAME THAT ANYONE HERE WOULD KNOW.', '', 'SOMEWHERE INLAND, A BELL IS TOLLING.'], t: 0, next: 'play' };
-    mode = 'card'; hintT = 30;
+    chapterCard(ORDER[0]); hintT = 30;
   } else mode = 'play';
 }
 
@@ -1204,18 +1491,20 @@ function update(dt) {
     if (fade.t >= 0.8) fade = null;
   }
   if (mode === 'title') {
-    cam.x = 600 + Math.sin(t * 0.05) * 240; cam.y = 790 + Math.cos(t * 0.04) * 110;
+    cam.x = 380 + Math.sin(t * 0.05) * 200; cam.y = 1090 + Math.cos(t * 0.04) * 90;
     if (input.hit('act') || input.hit('tap') || input.hit('use')) { audio.sfx.open(); startGame(!hasSave); }
-    else if (hasSave && input.hit('new')) { audio.sfx.open(); startGame(true); }
+    else if (input.hit('new')) { audio.sfx.open(); startGame(true); }
   } else if (mode === 'card') {
     card.t += dt;
-    if (card.t > 1 && (input.hit('act') || input.hit('tap') || input.hit('use'))) { mode = card.next; card = null; }
+    if (card.t > 1 && !fade && (input.hit('act') || input.hit('tap') || input.hit('use'))) { const then = card.then; mode = 'play'; card = null; then?.(); }
   } else if (mode === 'dead') {
     card.t += dt;
     if (card.t > 3.2) respawn();
   } else if (mode === 'dialog') updateDialog(dt);
   else if (mode === 'menu') updateMenu();
   else if (mode === 'craft') updateCraft();
+  else if (mode === 'shop') updateShop(dt);
+  else if (mode === 'pause') updatePause();
   else if (mode === 'play' && !fade) {
     if (hitstop > 0) hitstop -= dt;
     else {
@@ -1230,7 +1519,8 @@ function update(dt) {
       updateHazards(dt);
       if (mode === 'play') worldEvents(dt);
     }
-    if (mode === 'play' && input.hit('menu')) { mode = 'menu'; menu = { tab: 0, sel: 0 }; audio.sfx.open(); }
+    if (mode === 'play' && input.hit('menu')) openMenu(0);
+    else if (mode === 'play' && input.hit('back')) { mode = 'pause'; pause = { sel: 0 }; audio.sfx.open(); }
     saveT += dt; if (saveT > 20) { saveT = 0; save(); }
   }
 
@@ -1241,16 +1531,16 @@ function update(dt) {
   }
   P.hpLag += (G.p.hp - P.hpLag) * Math.min(1, dt * 3);
   shake = Math.max(0, shake - dt * 18); stFlash = Math.max(0, stFlash - dt); areaShow = Math.max(0, areaShow - dt); hintT = Math.max(0, hintT - (mode === 'play' ? dt : 0));
-  const reg = mode === 'title' ? 'fen' : region || 'shore';
-  fogAmt += ((FOG[reg] || 0.2) + nightAmt() * 0.14 + (G.weather === 'rain' ? 0.1 : 0) - fogAmt) * Math.min(1, dt * 0.8);
+  const reg = mode === 'title' ? 'village' : region || 'valley', tune = reg.startsWith('h_') ? reg : TUNE[reg] || 'heath';
+  fogAmt += ((FOG[reg] || 0.2) + nightAmt() * 0.14 + (G.weather === 'rain' ? 0.1 : 0) + (mode === 'title' || FOG[reg] < 0.01 ? 0 : chap().fog || 0) - fogAmt) * Math.min(1, dt * 0.8);
   audio.setMood(nightAmt());
   if (mode !== 'title') {
-    audio.setArea(reg);
+    audio.setArea(siege ? 'rock' : tune);
     if (reg.startsWith('h_') && !AREA[reg]) { AREA[reg] = world.HOUSES[reg.slice(2)].name; FOG[reg] = 0.001; }
     audio.setDanger(mode === 'play' ? actors.filter((a) => !a.isNpc && !a.dead && a.state !== 'idle' && a.state !== 'home' && hostile(a)).length : 0);
     let fire = 0;
     for (const th of things) if (th.kind === 'fire') fire = Math.max(fire, 1 - Math.hypot(th.x - P.x, th.y - P.y) / 80);
-    audio.ambience(reg, nightAmt(), dt, fire);
+    audio.ambience(tune, nightAmt(), dt, fire);
   }
 
   for (const w of wisps) { w.x += Math.cos(t * 0.3 + w.ph) * 9 * dt; w.y += Math.sin(t * 0.23 + w.ph * 2) * 7 * dt; }
@@ -1269,21 +1559,28 @@ function update(dt) {
 // ---------------------------------------------------------------- light & sky
 const SKY = [[0, [10, 14, 34, 0.8]], [4.5, [10, 14, 34, 0.8]], [6, [84, 60, 84, 0.42]], [8, [42, 52, 72, 0.2]], [16.5, [42, 52, 72, 0.2]], [19, [86, 46, 62, 0.42]], [21, [10, 14, 34, 0.8]], [24, [10, 14, 34, 0.8]]];
 function sky() {
-  if (mode !== 'title' && world.zoneOf(P.x, P.y).id === 'crypt') return [8, 10, 24, 0.86];
-  if (mode !== 'title' && world.zoneOf(P.x, P.y).house) return [20, 12, 8, 0.4];
+  const zid = mode === 'title' ? 'main' : world.zoneOf(P.x, P.y).id;
+  if (zid === 'crypt') return [8, 10, 24, 0.86];
+  if (zid === 'mine') return [10, 8, 16, 0.84];
+  if (zid === 'firn') return [14, 40, 70, 0.6];
+  if (zid === 'alp') return [70, 60, 20, 0.08];   // a hundred summers, kept under glass
+  if (zid !== 'main') return [20, 12, 8, 0.4];
   const h = mode === 'title' ? 19.4 : G.time / 60;
   let i = 0;
   while (i < SKY.length - 2 && h >= SKY[i + 1][0]) i++;
   const [h0, c0] = SKY[i], [h1, c1] = SKY[i + 1], k = clamp((h - h0) / (h1 - h0), 0, 1);
   const c = c0.map((v, j) => v + (c1[j] - v) * k);
-  if (G.weather === 'rain' && mode !== 'title') c[3] = Math.min(0.86, c[3] + 0.1);
+  if (mode === 'title') return c;
+  if (G.weather === 'rain') c[3] = Math.min(0.86, c[3] + 0.1);
+  // when the ice is at the door, the day never quite comes
+  if (chap().dusk) { c[0] = c[0] * 0.6 + 10; c[1] = c[1] * 0.7 + 22; c[2] = c[2] * 0.7 + 34; c[3] = Math.max(c[3], 0.5); }
   return c;
 }
 const nightAmt = () => clamp((sky()[3] - 0.2) / 0.55, 0, 1);
 
 function collectLights() {
   const L = [], fl = Math.sin(t * 11) * 2 + Math.sin(t * 23) * 1.2;
-  for (const l of world.lights) { if (l.night && nightAmt() < 0.3) continue; L.push({ x: l.x, y: l.y, r: l.r + (l.night ? 0 : fl), s: 0.9, col: l.beacon ? (G.f.light === 'true' || G.f.light === 'smashed' ? '255,236,190' : '70,255,150') : l.cold ? '90,200,230' : '255,160,70' }); }
+  for (const l of world.lights) { if (l.night && nightAmt() < 0.3) continue; L.push({ x: l.x, y: l.y, r: l.r + (l.night ? 0 : fl), s: 0.9, col: l.cold ? '90,200,230' : '255,160,70' }); }
   for (const ar of arrows) if (ar.kind === 'orb') L.push({ x: ar.x, y: ar.y, r: 16, s: 0.8, col: ar.col });
   for (const a of actors) if (a.def && a.def.glow && !a.dead && !dormant(a)) L.push({ x: a.x, y: a.y - 8, r: 20, s: 0.7, col: a.def.glow });
   for (const th of things) {
@@ -1293,7 +1590,7 @@ function collectLights() {
   }
   for (const w of wisps) L.push({ x: w.x, y: w.y, r: 13, s: 0.55 * (0.6 + 0.4 * Math.sin(t * 1.3 + w.ph)), col: '110,230,200' });
   for (const a of actors) if (a.kind === 'wight' && !a.dead) L.push({ x: a.x, y: a.y - 14, r: 34, s: 0.7, col: '90,200,230' });
-  if (mode !== 'title') L.push({ x: P.x, y: P.y - 7, r: G.p.perks.lightkeeper ? 50 : 30, s: G.p.perks.lightkeeper ? 0.7 : 0.5 });
+  if (mode !== 'title') L.push({ x: P.x, y: P.y - 7, r: G.p.perks.lantern ? 54 : 30, s: G.p.perks.lantern ? 0.75 : 0.5, col: G.p.perks.lantern ? '255,190,110' : null });
   return L;
 }
 function drawLighting(cx, cy) {
@@ -1338,26 +1635,30 @@ function blade(x, y, ang, len, col, kind, drawn = 0) {
     else if (kind === 'axe') ctx.fillStyle = '#6a4a30';
     else ctx.fillStyle = r < 4 ? '#4a3628' : r === 4 && col !== '#7a5a3a' ? '#8a7a4a' : r === len ? '#ffffff' : col;
     dot(r);
+    if (!kind && r === 4 && col !== '#7a5a3a') { dot(r, 1); dot(r, -1); if (len > 11) { dot(r, 2); dot(r, -2); } }
     if (kind === 'spear' && r === len - 3) { dot(r, 1); dot(r, -1); }
     if (kind === 'axe' && r >= len - 4) { ctx.fillStyle = r === len - 4 || r === len ? '#8a929a' : col; dot(r, 1); dot(r, 2); if (r > len - 4 && r < len) { ctx.fillStyle = '#ffffff'; dot(r, 3); } }
     if (!kind && r > 4 && col === '#7a5a3a' && r > len - 4) dot(r, 1);
   }
 }
-function slash(x, y, a0, a1, len, alpha, col = '255,255,255') {
-  const n = Math.max(4, Math.ceil(Math.abs(a1 - a0) * len / 1.5));
+function slash(x, y, a0, a1, len, alpha, col = '255,255,255', w = 5) {
+  const n = Math.max(4, Math.ceil(Math.abs(a1 - a0) * len / 1.2));
   for (let i = 0; i <= n; i++) {
-    const a = a0 + (a1 - a0) * i / n, k = i / n;
-    ctx.fillStyle = `rgba(${col},${alpha * k})`;
-    ctx.fillRect(Math.round(x + Math.cos(a) * len), Math.round(y + Math.sin(a) * len), 1, 1);
-    if (k > 0.4) ctx.fillRect(Math.round(x + Math.cos(a) * (len - 2)), Math.round(y + Math.sin(a) * (len - 2)), 1, 1);
-    if (k > 0.7) ctx.fillRect(Math.round(x + Math.cos(a) * (len - 4)), Math.round(y + Math.sin(a) * (len - 4)), 1, 1);
+    const a = a0 + (a1 - a0) * i / n, k = i / n, c = Math.cos(a), sn = Math.sin(a), wd = 1 + Math.floor(k * k * w);
+    for (let j = 0; j < wd; j++) {
+      ctx.fillStyle = `rgba(${col},${alpha * k * (j ? 0.5 - j * 0.05 : 1)})`;
+      ctx.fillRect(Math.round(x + c * (len - j)), Math.round(y + sn * (len - j)), 1, 1);
+    }
   }
 }
 const bladeCol = () => (weapon().wood ? '#7a5a3a' : weapon().cold ? '#9fe8ff' : '#cfd6dc');
 
 function drawPlayer(cx, cy) {
-  const x = Math.round(P.x - cx), y = Math.round(P.y - cy), dir = dirOf(P.aim);
+  let x = Math.round(P.x - cx), y = Math.round(P.y - cy);
+  const dir = dirOf(P.aim);
   shadow(x, y, 10);
+  // the whole body goes into a blow: a short lean toward the target as the weapon comes round
+  if (P.atk && !P.atk.c.ranged && P.rollT <= 0) { const lk = Math.sin(clamp(P.atk.t / P.atk.dur * 1.5, 0, 1) * Math.PI) * (P.atk.heavy ? 3 : 2); x += Math.round(Math.cos(P.atk.ang) * lk); y += Math.round(Math.sin(P.atk.ang) * lk); }
   const fr = myFrames()[dir];
   let f = 0;
   if (P.moving && !P.atk) { const s = Math.floor(P.walkT * 9) % 4; f = fr.length === 3 ? [1, 0, 2, 0][s] : [1, 0, 1, 0][s]; }
@@ -1380,20 +1681,27 @@ function drawPlayer(cx, cy) {
     return;
   }
   const len = weapon().reach - 7, wk = ['spear', 'axe', 'bow', 'xbow'].includes(weapon().cls) ? weapon().cls : null;
+  const sh = y - 11;   // shoulder height: the arm swings from here, not from the belt
   const weaponDraw = () => {
     if (P.atk && P.atk.c.ranged) { blade(x, y - 9, P.atk.ang, len, bladeCol(), wk, P.atk.t < P.atk.dur * P.atk.c.hitAt ? 1 : 0); return; }
     if (P.atk) {
-      const at = P.atk, c = at.c, k = clamp(at.t / (at.dur * (c.hitAt + 0.3)), 0, 1), e = 1 - Math.pow(1 - k, 3);
-      let cur = at.ang, L = len + (at.heavy ? 3 : 0), bx = x, by = y - 9;
+      const at = P.atk, c = at.c, u = at.t / at.dur;
+      let cur = at.ang, L = len + (at.heavy ? 3 : 0), bx = x, by = sh;
       if (c.thrust) {
         // draw back, then drive the point straight out
-        const out = k < 0.35 ? -5 * (k / 0.35) : -5 + 13 * ((k - 0.35) / 0.65), back = 9;
-        bx = Math.round(x + Math.cos(cur) * (out - back)); by = Math.round(y - 9 + Math.sin(cur) * (out - back));
+        const k = clamp(u / (c.hitAt + 0.3), 0, 1), out = k < 0.35 ? -5 * (k / 0.35) : -5 + 13 * ((k - 0.35) / 0.65), back = 9;
+        bx = Math.round(x + Math.cos(cur) * (out - back)); by = Math.round(sh + Math.sin(cur) * (out - back));
         if (k > 0.35 && at.t < at.dur * 0.75) for (let i = 0; i < 9; i++) { ctx.fillStyle = `rgba(255,255,255,${0.5 - i * 0.05})`; ctx.fillRect(Math.round(bx + Math.cos(cur) * (L - i * 2)), Math.round(by + Math.sin(cur) * (L - i * 2)) + (i % 2 ? 1 : -1), 1, 1); }
       } else {
-        const sw = c.sweep * (at.heavy ? 1.25 : 1), a0 = at.ang - at.side * sw;
-        cur = a0 + at.side * sw * 2 * e;
-        slash(x, y - 9, cur - at.side * Math.min(c.crush ? 2.6 : 1.6, sw * 2 * e), cur, L + 1, (1 - at.t / at.dur) * 0.9, at.heavy || c.crush ? '255,216,112' : weapon().cold ? '160,240,255' : '255,255,255');
+        // cock the weapon back, whip it through so it crosses the target as the blow lands, then let it carry on round
+        const sw = c.sweep * (at.heavy ? 1.25 : 1), cock = 0.45, w0 = c.hitAt * 0.45, w1 = c.hitAt + 0.24, span = sw * 2 + cock;
+        const s = clamp((u - w0) / (w1 - w0), 0, 1), e = s * s * (3 - 2 * s);
+        cur = at.ang - at.side * (sw + cock * (u < w0 ? Math.sin(u / w0 * Math.PI / 2) : 1)) + at.side * span * e;
+        // the arm reaches out through the middle of the swing
+        const hr = 3 + 3 * Math.sin(e * Math.PI);
+        bx = Math.round(x + Math.cos(cur) * hr); by = Math.round(sh + Math.sin(cur) * hr * 0.8);
+        const al = u < w1 ? 0.9 : 0.9 * (1 - (u - w1) / 0.3);
+        if (e > 0 && al > 0) slash(x, sh, cur - at.side * Math.min(c.crush ? 2.4 : 1.8, span * e), cur, hr + L, al, at.heavy || c.crush ? '255,216,112' : weapon().cold ? '160,240,255' : '255,255,255', c.crush || at.heavy ? 7 : c.light ? 3 : 5);
       }
       blade(bx, by, cur, L, bladeCol(), wk);
       const gl = at.t - at.dur * 0.62;
@@ -1401,9 +1709,11 @@ function drawPlayer(cx, cy) {
         const gx = Math.round(bx + Math.cos(cur) * L), gy = Math.round(by + Math.sin(cur) * L);
         ctx.fillStyle = '#ffffff'; ctx.fillRect(gx - 2, gy, 5, 1); ctx.fillRect(gx, gy - 2, 1, 5);
       }
-    } else if (P.blocking) blade(x + Math.round(Math.cos(P.aim) * 3), y - 9 + Math.round(Math.sin(P.aim) * 3), P.aim + 1.35, Math.min(len, 16) * 0.8, bladeCol(), wk);
+    } else if (P.blocking) blade(x + Math.round(Math.cos(P.aim) * 4), sh + 1 + Math.round(Math.sin(P.aim) * 3), P.aim + 1.35, Math.min(len, 16) * 0.8, bladeCol(), wk);
     else if (wk === 'spear') blade(x + (dir === 'left' ? -4 : 4), y + 1, -1.45 + (dir === 'left' ? -0.2 : 0.2), len * 0.7, bladeCol(), wk);
-    else blade(x + (dir === 'left' ? -3 : 3), y - 6, dir === 'left' ? 2.2 : 0.95, Math.min(len, 16) * 0.75, bladeCol(), wk);
+    else if (wk === 'bow' || wk === 'xbow') blade(x + (dir === 'left' ? -3 : 3), y - 6, dir === 'left' ? 2.2 : 0.95, Math.min(len, 16) * 0.75, bladeCol(), wk);
+    // at rest the weapon is carried upright in the fist, point to the sky
+    else blade(x + (dir === 'left' ? -5 : 5), y - 6 + (P.moving && f === 0 ? -1 : 0), dir === 'left' ? -1.82 : -1.32, Math.min(len, 16) * 0.8, bladeCol(), wk);
   };
   if (dir === 'up') weaponDraw();
   ctx.drawImage(img, x - 7, y - 20 + (P.moving && f === 0 ? -1 : 0));
@@ -1446,13 +1756,13 @@ function drawActor(a, cx, cy) {
     const col = a.kind === 'wight' ? '#9fe8ff' : '#b8bec6', len = Math.round(def.blade * (sc > 1 ? 1.15 : 1)), kind = def.look === 'brute' ? 'axe' : null;
     if (a.state === 'windup' && a.atk === 'spin') blade(x, hand, a.ang + Math.PI + Math.sin(t * 40) * 0.08, len, col, kind);
     else if (a.state === 'windup' && a.atk === 'slam') blade(x, hand - 3, -1.57 + Math.sin(t * 40) * 0.06, len, col, kind);
-    else if (a.state === 'windup') blade(x, hand, a.ang - 2.2 + Math.sin(t * 40) * 0.05, len, col, kind);
+    else if (a.state === 'windup') blade(x + Math.round(Math.cos(a.ang - 2.2) * 3), hand - 2 + Math.round(Math.sin(a.ang - 2.2) * 3), a.ang - 2.2 + Math.sin(t * 40) * 0.05, len, col, kind);
     else if (a.state === 'strike' && a.atk === 'spin') { const cur = a.ang + Math.PI + (1 - a.t / 0.32) * 6.283; slash(x, hand, cur - 2.2, cur, len + 2, 0.85, '255,200,200'); blade(x, hand, cur, len, col, kind); }
     else if (a.state === 'strike' && a.atk !== 'swing') blade(x, hand, a.ang + (a.atk === 'toll' ? -1.57 : a.atk === 'slam' ? 0.6 : 0), len, col, kind);
-    else if (a.state === 'strike') { const k = 1 - a.t / 0.16, cur = a.ang - 1.9 + 3 * k; slash(x, hand, a.ang - 1.9, cur, len + 1, 0.8, a.kind === 'wight' ? '160,240,255' : '255,200,200'); blade(x, hand, cur, len, col, kind); }
+    else if (a.state === 'strike') { const k = clamp(1 - a.t / 0.16, 0, 1), cur = a.ang - 1.9 + 3.2 * (1 - (1 - k) * (1 - k)), hr = 2 + 3 * Math.sin(k * Math.PI); slash(x, hand - 2, a.ang - 1.9, cur, len + hr + 1, 0.85, a.kind === 'wight' ? '160,240,255' : '255,200,200', kind ? 7 : 5); blade(x + Math.round(Math.cos(cur) * hr), hand - 2 + Math.round(Math.sin(cur) * hr * 0.8), cur, len, col, kind); }
     else if (a.state === 'recover') blade(x, hand, a.ang + 1.1, len, col, kind);
     else if (hostile(a) && a.guard > 0 && a.state === 'chase') blade(x + Math.round(Math.cos(a.ang) * 4), hand + Math.round(Math.sin(a.ang) * 4), a.ang + 1.4, len * 0.85, col, kind);
-    else if (hostile(a)) blade(x + 3, hand + 1, 0.95, len * 0.8, col, kind);
+    else if (hostile(a)) { const lf = dirOf(a.ang) === 'left'; blade(x + Math.round((lf ? -5 : 5) * sc), hand + 3, lf ? -1.82 : -1.32, len * 0.8, col, kind); }
   };
   if (def && def.toll && a.atk === 'toll' && (a.state === 'windup' || a.ring > 0)) {
     const k = a.state === 'windup' ? 1 : 1.25, n = 40; if (a.ring > 0 && a.state !== 'windup') a.ring -= 1 / 60;
@@ -1463,14 +1773,42 @@ function drawActor(a, cx, cy) {
     const L = RUSH[a.atk][0] * (RUSH[a.atk][1] || (a.atk === 'lurch' ? def.lurch : def.lunge) || 220), n = Math.floor(L / 5);
     for (let i = 1; i < n; i++) { ctx.fillStyle = `rgba(255,90,70,${0.5 * (1 - i / n)})`; ctx.fillRect(Math.round(x + Math.cos(a.ang) * i * 5), Math.round(y - 2 + Math.sin(a.ang) * i * 5), 2, 1); }
   }
-  if (a.state === 'windup' && a.atk === 'grab') { ctx.fillStyle = def.blood; for (const o of [-0.5, 0.5]) for (let r = 4; r < 9; r++) ctx.fillRect(Math.round(x + Math.cos(a.ang + o) * r), Math.round(y - 8 + Math.sin(a.ang + o) * r), 1, 1); }
+  // bare hands: arms that reach, rake and close
+  const claws = [];
+  if (def && def.claw && !a.dead) {
+    const arm = (ang, r0, r1) => claws.push(() => { ctx.fillStyle = `rgb(${def.claw})`; for (let r = r0; r <= r1; r++) ctx.fillRect(Math.round(x + Math.cos(ang) * r), Math.round(y - 10 - lift + Math.sin(ang) * r * 0.85), 1, 1); ctx.fillRect(Math.round(x + Math.cos(ang) * r1) - 1, Math.round(y - 10 - lift + Math.sin(ang) * r1 * 0.85), 2, 2); });
+    const sh2 = Math.sin(t * 38) * 0.06;
+    if (a.state === 'windup' && a.atk === 'grab') for (const o of [-0.95, 0.95]) arm(a.ang + o + sh2, 3, 9);
+    else if (a.state === 'windup' && a.atk === 'swing') { const sd = a.chain % 2 ? 1 : -1; arm(a.ang + sd * (2.1 + sh2), 3, 10); arm(a.ang - sd * 0.5, 3, 6); }
+    else if (a.state === 'windup' && a.atk === 'lurch') for (const o of [-0.35, 0.35]) arm(a.ang + o + sh2, 3, 7);
+    else if (a.state === 'strike' && a.atk === 'grab') { const k = clamp(1 - a.t / 0.16, 0, 1); for (const o of [-0.95, 0.95]) arm(a.ang + o * (1 - k), 3, def.range - 8); }
+    else if (a.state === 'strike' && a.atk === 'swing') {
+      const sd = a.chain % 2 ? 1 : -1, k = clamp(1 - a.t / 0.16, 0, 1), e = 1 - (1 - k) * (1 - k), cur = a.ang + sd * (2.1 - 3.3 * e);
+      // three furrows in the air where the nails went
+      claws.push(() => { for (const o of [0, 3, 6]) slash(x, y - 10 - lift, cur + sd * Math.min(1.7, 3.3 * e), cur, def.range - 4 - o, 0.85, '255,236,220', 1); });
+      arm(cur, 3, 10);
+    }
+    else if (a.state === 'strike' && a.atk === 'lurch') for (const o of [-0.3, 0.3]) arm(a.ang + o, 3, 10);
+    else if (a.state === 'recover') for (const o of [-1.2, 1.2]) arm(Math.PI / 2 + o * 0.5, 3, 7);
+  }
+  // teeth and tusks: a snap of jaws where the bite lands
+  if (def && def.beast && a.state === 'strike' && !a.dead && (a.atk === 'swing' || a.hitDone)) {
+    const k = a.atk === 'swing' ? clamp(1 - a.t / 0.16, 0, 1) : 1, jx = x + Math.cos(a.ang) * ((def.r || 5) + 5), jy = y - 6 - lift + Math.sin(a.ang) * ((def.r || 5) + 4);
+    claws.push(() => { for (const sd of [-1, 1]) slash(jx, jy, a.ang + sd * 2.3, a.ang + sd * (2.3 - 1.7 * k), 6, 0.95, '255,250,240', 2); });
+  }
   const up = def && !def.beast && dirOf(a.ang) === 'up';
-  if (up) wpn();
+  if (up) { wpn(); for (const fn of claws) fn(); }
   put(img);
   if (a.flash > 0) { ctx.globalAlpha = 0.85; put(art.tinted(img)); ctx.globalAlpha = fadeA; }
   else if (a.state === 'windup' && Math.floor(t * 14) % 2) { ctx.globalAlpha = 0.5; put(art.tinted(img, a.atk === 'summon' || a.atk === 'blink' || a.atk === 'orb' ? '#8ff0d8' : '#ff4a3a')); ctx.globalAlpha = 1; }
   else if (a.state === 'stagger' && a.t > 0.5) { ctx.globalAlpha = 0.4; put(art.tinted(img, '#9ff4ff')); ctx.globalAlpha = 1; }
   if (!up) wpn();
+  if (!up) for (const fn of claws) fn();
+  if (a.kind === 'king' && !a.dead) {
+    // a crown gone green with three hundred years of sea
+    const ty2 = y + Math.round(oy * sc) - 1; ctx.fillStyle = '#7a9a4a'; ctx.fillRect(x - 6, ty2 + 2, 12, 2);
+    ctx.fillStyle = '#b8c860'; for (const o of [-6, -2, 2, 5]) ctx.fillRect(x + o, ty2 - 1, 1, 3); ctx.fillStyle = '#9ff4ff'; ctx.fillRect(x - 1, ty2 + 2, 2, 1);
+  }
   if (a.kind === 'wight' && !a.dead) { ctx.fillStyle = '#d8faff'; ctx.fillRect(x - 2, y - 25 + Math.round(Math.sin(t * 2) * 1.5), 1, 1); ctx.fillRect(x + 1, y - 25 + Math.round(Math.sin(t * 2) * 1.5), 1, 1); }
   ctx.globalAlpha = 1;
   if (a.dead || a.isNpc) return;
@@ -1514,6 +1852,22 @@ function drawWorld() {
   const cx = Math.round(cam.x) + sx, cy = Math.round(cam.y) + sy;
   ctx.fillStyle = '#07060a'; ctx.fillRect(0, 0, W, H);
   ctx.drawImage(ground, cx, cy, W, H, 0, 0, W, H);
+  // the frost: every chapter it has come further down the valley
+  if (mode !== 'title' && cx < world.MW * TS) {
+    const snow = snowOf(G), tx0 = Math.floor(cx / TS), ty0 = Math.floor(cy / TS);
+    for (let ty = ty0; ty <= ty0 + Math.ceil(H / TS); ty++) for (let tx = tx0; tx <= Math.min(world.MW - 1, tx0 + Math.ceil(W / TS)); tx++) {
+      const edge = snow - 5 * art.hash(tx >> 1, 7, 91) - 3 * art.hash(tx, ty, 92);
+      if (ty >= edge) continue;
+      const tl = world.tileAt(tx, ty);
+      if (!FROSTS[tl]) continue;
+      const deep = clamp((edge - ty) / 6, 0.25, 1) * FROSTS[tl], hh = art.hash(tx, ty, 93);
+      // the leading edge is patches, not a line
+      if (edge - ty < 2.2) { ctx.fillStyle = `rgba(226,236,246,${0.5 * FROSTS[tl]})`; for (let k = 0; k < 5; k++) { const a = art.hash(tx * 7 + k, ty, 96), b = art.hash(tx, ty * 7 + k, 97); ctx.fillRect(tx * TS - cx + Math.floor(a * 12), ty * TS - cy + Math.floor(b * 13), 3 + Math.floor(a * 4), 2 + Math.floor(b * 2)); } continue; }
+      ctx.fillStyle = `rgba(226,236,246,${0.62 * deep})`; ctx.fillRect(tx * TS - cx, ty * TS - cy, TS, TS);
+      ctx.fillStyle = `rgba(255,255,255,${0.5 * deep})`; ctx.fillRect(tx * TS - cx + Math.floor(hh * 12), ty * TS - cy + Math.floor(art.hash(tx, ty, 94) * 12), 3, 1);
+      ctx.fillStyle = `rgba(150,180,205,${0.4 * deep})`; ctx.fillRect(tx * TS - cx + Math.floor(art.hash(tx, ty, 95) * 11), ty * TS - cy + Math.floor(hh * 13), 4, 1);
+    }
+  }
   drawHazards(cx, cy, true);
   const list = [];
   const vis = (x, y, w, h) => x - w / 2 - cx < W && x + w / 2 - cx > 0 && y - cy > 0 && y - h - cy < H;
@@ -1527,7 +1881,7 @@ function drawWorld() {
     p.fade = clamp((p.fade ?? 1) + (hide ? -0.12 : 0.08), 0.3, 1);
     list.push({ y: p.y, d: () => { if (p.fade < 1) ctx.globalAlpha = p.fade; ctx.drawImage(img, Math.round(p.x - img.width / 2) - cx, p.y - img.height - cy + 1); ctx.globalAlpha = 1; } });
   }
-  if (!gatesOpen) for (const [gx, gy] of world.GATES) list.push({ y: py(gy), d: () => ctx.drawImage(art.prop.gate, gx * TS - cx, py(gy) - 29 - cy) });
+  for (const d of world.DOORS) if (!d.open) for (const [gx, gy] of d.tiles) { const img = art.prop[d.id === 'breach' ? (G.f.wallMended ? 'pal' : 'none') : d.spr || 'gate']; if (!img) continue; if (vis(px(gx), py(gy) + 8, 16, img.height)) list.push({ y: gy * TS + TS, d: () => ctx.drawImage(img, gx * TS - cx, gy * TS + TS - img.height - cy) }); }
   for (const th of things) {
     if (!vis(th.x, th.y, 30, 40)) continue;
     if (th.kind === 'fire') list.push({ y: th.y, d: () => { ctx.drawImage(art.prop.logs, th.x - 7 - cx, th.y - 6 - cy); ctx.drawImage(art.flame[Math.floor(t * 9 + th.x) % 4], th.x - 5 - cx, th.y - 17 - cy); } });
@@ -1578,6 +1932,7 @@ function panel(x, y, w, h) {
   ctx.fillStyle = '#2a2230'; ctx.fillRect(x + 2, y + 2, w - 4, 1);
 }
 const blink = (rate = 2) => Math.floor(t * rate) % 2 === 0;
+const FROSTS = { [world.GRASS]: 1, [world.MEADOW]: 1, [world.FOREST]: 0.8, [world.DIRT]: 0.55, [world.SAND]: 0.7, [world.BOG]: 0.6, [world.SCREE]: 0.6, [world.COBBLE]: 0.3, [world.STONE]: 0.35 };
 function bar(x, y, w, v, lag, col, colLag) {
   ctx.fillStyle = art.INK; ctx.fillRect(x - 1, y - 1, w + 2, 5);
   ctx.fillStyle = '#2a2230'; ctx.fillRect(x, y, w, 3);
@@ -1587,7 +1942,7 @@ function bar(x, y, w, v, lag, col, colLag) {
 }
 function drawHUD(cx, cy) {
   if (wcls().ranged) { const n = G.inv[wcls().ammo] || 0; ctx.drawImage(art.icon.arrow, W - 14, 35); drawText(ctx, String(n), W - 17, 36, n ? GOLD : BLOOD, { align: 'right', outline: art.INK }); }
-  if (G.buff) Object.keys(G.buff).forEach((k, i) => drawText(ctx, `${BUFFS[k].name} ${Math.ceil(G.buff[k])}`, 6, 25 + i * 8, '#8ff0d8', { outline: art.INK }));
+  if (G.buff) Object.keys(G.buff).forEach((k, i) => drawText(ctx, `${BUFFS[k].name} ${Math.ceil(G.buff[k])}`, 6, 39 + i * 8, '#8ff0d8', { outline: art.INK }));
   for (const f of floaters) {
     ctx.globalAlpha = f.t > 0.6 ? (0.9 - f.t) / 0.3 : 1;
     drawText(ctx, f.text, Math.round(f.x - cx), Math.round(f.y - cy - f.t * 16), f.col, { align: 'center', outline: art.INK });
@@ -1611,6 +1966,17 @@ function drawHUD(cx, cy) {
   drawText(ctx, heals, W - 17, 16, heals ? BONE : DIM, { align: 'right', outline: art.INK });
   const h = hour();
   drawText(ctx, `${String(h).padStart(2, '0')}:${String(Math.floor(G.time % 60 / 10) * 10).padStart(2, '0')}`, W - 5, 26, DIM, { align: 'right', outline: art.INK });
+  // what the story wants of you, always in sight
+  const goal = mode === 'play' && !bossRef ? chap().goal?.(G) : '';
+  if (goal) { const gw = textWidth(goal); ctx.drawImage(art.icon.main, Math.round(W / 2 - gw / 2) - 11, 4); drawText(ctx, goal, W / 2 + 5, 5, '#e8c070', { align: 'center', outline: art.INK }); }
+  if (G.fac) {
+    const sk = SKILLS[FACTIONS[G.fac].skill], k = skillCd > 0 ? 1 - skillCd / sk.cd : 1;
+    ctx.fillStyle = art.INK; ctx.fillRect(5, 24, 12, 12); ctx.fillStyle = k >= 1 ? '#3a3040' : '#1e1824'; ctx.fillRect(6, 25, 10, 10);
+    ctx.globalAlpha = k >= 1 ? 1 : 0.4; ctx.drawImage(art.icon[sk.icon] || art.icon.star, 7, 26); ctx.globalAlpha = 1;
+    if (k < 1) { ctx.fillStyle = GOLD; ctx.fillRect(6, 34, Math.round(10 * clamp(k, 0, 1)), 1); } else if (!IS_TOUCH) drawText(ctx, 'R', 19, 28, DIM, { outline: art.INK });
+  }
+  if (hidden > 0) drawText(ctx, 'UNSEEN', W / 2, H - 34, '#b8b0c8', { align: 'center', outline: art.INK });
+  if (siege) drawText(ctx, `WAVE ${Math.max(1, siege.wave + 1)} OF ${siege.plan.waves.length}`, W / 2, 15, BLOOD, { align: 'center', outline: art.INK });
 
   bossRef = actors.find((a) => a.def && a.def.boss && hostile(a) && Math.hypot(a.x - P.x, a.y - P.y) < 190) || null;
   if (bossRef) {
@@ -1619,9 +1985,9 @@ function drawHUD(cx, cy) {
   }
   if (areaShow > 0 && region) {
     ctx.globalAlpha = clamp(Math.min(areaShow, 4 - areaShow) * 1.5, 0, 1);
-    const name = AREA[region], w = textWidth(name, 2);
-    drawText(ctx, name, W / 2, 34, BONE, { align: 'center', scale: 2, outline: art.INK });
-    ctx.fillStyle = EDGE; ctx.fillRect(W / 2 - w / 2, 48, w, 1);
+    const name = AREA[region] || '', w = textWidth(name, 2);
+    drawText(ctx, name, W / 2, 26, BONE, { align: 'center', scale: 2, outline: art.INK });
+    ctx.fillStyle = EDGE; ctx.fillRect(W / 2 - w / 2, 40, w, 1);
     ctx.globalAlpha = 1;
   }
   toasts.forEach((ts, i) => {
@@ -1632,7 +1998,7 @@ function drawHUD(cx, cy) {
   if (hintT > 0 && mode === 'play' && !IS_TOUCH && !bossRef) {
     ctx.globalAlpha = clamp(hintT, 0, 1);
     drawText(ctx, 'WASD MOVE · SPACE ATTACK IN RHYTHM · K ROLL · L BLOCK', W / 2, H - 20, BONE, { align: 'center', outline: art.INK });
-    drawText(ctx, 'E USE/TALK · Q HEAL · TAB CHARACTER & JOURNAL · V VOICES', W / 2, H - 11, BONE, { align: 'center', outline: art.INK });
+    drawText(ctx, 'E USE/TALK · Q HEAL · TAB PACK, QUESTS, MAP · ESC MENU', W / 2, H - 11, BONE, { align: 'center', outline: art.INK });
     ctx.globalAlpha = 1;
   }
 }
@@ -1644,7 +2010,8 @@ function drawDialog() {
     dlg.options.forEach((o, i) => {
       const y = by + 7 + i * 9, sel = i === dlg.sel;
       if (sel) { ctx.fillStyle = '#2a2230'; ctx.fillRect(bx + 3, y - 2, bw - 6, 9); ctx.fillStyle = GOLD; ctx.fillRect(bx + 6, y, 1, 5); ctx.fillRect(bx + 7, y + 1, 1, 3); ctx.fillRect(bx + 8, y + 2, 1, 1); }
-      drawText(ctx, o.label, bx + 13, y, sel ? '#ffffff' : o.leave ? DIM : BONE);
+      if (o.icon || o.main) ctx.drawImage(art.icon[o.icon || 'main'], bx + 12, y - 1);
+      drawText(ctx, o.label, bx + (o.icon || o.main ? 23 : 13), y, sel ? '#ffffff' : o.leave ? DIM : o.icon ? '#9fc8e0' : o.main ? '#e8c070' : BONE);
     });
     if (dlg.npc.name) { const w = textWidth(dlg.npc.name) + 10; panel(bx + 6, by - 9, w, 11); drawText(ctx, dlg.npc.name, bx + 11, by - 6, GOLD); }
     return;
@@ -1662,99 +2029,197 @@ function drawDialog() {
   });
   if (dlg.chars >= page.lines.join(' ').length && blink()) { ctx.fillStyle = GOLD; ctx.fillRect(bx + bw - 12, by + bh - 9, 5, 1); ctx.fillRect(bx + bw - 11, by + bh - 8, 3, 1); ctx.fillRect(bx + bw - 10, by + bh - 7, 1, 1); }
 }
+let mapC = null;
+const MAPNAMES = [['RUESTELI', 'village', 39, 64], ['KALTBRUCK', 'town', 163, 119], ['BANNWALD', 'wood', 92, 70], ['STILLSEE', 'lake', 96, 132], ['ABBEY', 'abbey', 96, 104], ['SUST', 'sust', 122, 88], ['KNAPPEN', 'camp', 168, 40], ['THE FIRN', 'firn', 104, 14], ['LOWER ALP', 'lowalp', 42, 40], ['FARMS', 'farms', 164, 138]];
 function drawMenu() {
-  const w = 288, h = 156, x = (W - w) >> 1, y = (H - h) >> 1;
-  ctx.fillStyle = 'rgba(5,4,10,0.6)'; ctx.fillRect(0, 0, W, H);
+  const w = 404, h = 206, x = (W - w) >> 1, y = (H - h) >> 1;
+  ctx.fillStyle = 'rgba(5,4,10,0.66)'; ctx.fillRect(0, 0, W, H);
   panel(x, y, w, h);
-  let tx = x + 10;
-  TABS.forEach((name, i) => { const sel = i === menu.tab; drawText(ctx, name, tx, y + 7, sel ? GOLD : DIM); if (sel) { ctx.fillStyle = GOLD; ctx.fillRect(tx, y + 14, textWidth(name), 1); } tx += textWidth(name) + 14; });
-  drawText(ctx, '< >', x + w - 10, y + 7, DIM, { align: 'right' });
-  ctx.fillStyle = '#2a2230'; ctx.fillRect(x + 6, y + 17, w - 12, 1);
-  const cy0 = y + 24, row = (i, sel) => { if (sel) { ctx.fillStyle = '#2a2230'; ctx.fillRect(x + 6, cy0 + i * 10 - 2, 130, 9); } };
+  // the tabs: every one an icon and a word
+  let tx = x + 8;
+  TABS.forEach(([name, ic], i) => {
+    const on = i === menu.tab, tw = textWidth(name) + 19;
+    ctx.fillStyle = on ? '#3a3040' : '#1e1824'; ctx.fillRect(tx, y + 5, tw, 13);
+    if (on) { ctx.fillStyle = GOLD; ctx.fillRect(tx, y + 17, tw, 1); }
+    ctx.globalAlpha = on ? 1 : 0.55; ctx.drawImage(art.icon[ic], tx + 3, y + 7); ctx.globalAlpha = 1;
+    drawText(ctx, name, tx + 14, y + 9, on ? '#ffffff' : DIM);
+    tx += tw + 3;
+  });
+  coin(x + w - 10, y + 9, G.inv.gold);
+  ctx.fillStyle = '#2a2230'; ctx.fillRect(x + 6, y + 21, w - 12, 1); ctx.fillRect(x + 6, y + h - 17, w - 12, 1);
+  const gs = groupsOf(menu.tab), y0 = y + (gs ? 44 : 30), lw = 178, rx = x + lw + 18, rw = w - lw - 28;
+  let hint = '';
+  if (gs) {
+    const counts = menu.tab === 1 ? CATS.map((_, i) => packList(i).length) : menu.tab === 2 ? [0, 1, 2].map((g) => questList(g).length) : null;
+    chips(gs, menu.grp, x + 8, y + 26, counts);
+    ctx.fillStyle = '#2a2230'; ctx.fillRect(x + lw + 10, y0 - 4, 1, h - 62);
+  }
   if (menu.tab === 0) {
-    drawText(ctx, `LEVEL ${G.p.lvl}`, x + 10, cy0, BONE); drawText(ctx, `XP ${G.p.xp} / ${xpNeed()}`, x + 60, cy0, DIM);
-    drawText(ctx, `LEARNING POINTS: ${G.p.lp}`, x + 10, cy0 + 10, G.p.lp ? GOLD : DIM);
-    STATS.forEach(([k, name, desc], i) => {
-      const sel = i === menu.sel; row(i + 2.4, sel);
-      drawText(ctx, name, x + 10, cy0 + 24 + i * 10, sel ? '#ffffff' : BONE); drawText(ctx, G.p[k], x + 76, cy0 + 24 + i * 10, GOLD);
-      if (sel) drawText(ctx, G.p.lp ? '[SPACE] +1' : desc, x + 90, cy0 + 24 + i * 10, DIM);
+    // who you are
+    drawText(ctx, `LEVEL ${G.p.lvl}`, x + 12, y0, BONE);
+    ctx.fillStyle = art.INK; ctx.fillRect(x + 59, y0 + 1, 82, 5); ctx.fillStyle = '#2a2230'; ctx.fillRect(x + 60, y0 + 2, 80, 3); ctx.fillStyle = '#6a8a9a'; ctx.fillRect(x + 60, y0 + 2, Math.round(80 * G.p.xp / xpNeed()), 3);
+    drawText(ctx, `${G.p.xp} / ${xpNeed()}`, x + 146, y0, DIM);
+    drawText(ctx, G.p.lp ? `${G.p.lp} LEARNING POINT${G.p.lp > 1 ? 'S' : ''} TO SPEND` : 'NO LEARNING POINTS', x + 12, y0 + 11, G.p.lp ? GOLD : '#5a5262');
+    STATS.forEach(([k, name, desc, ic], i) => {
+      const sel = i === menu.sel, yy = y0 + 28 + i * 12;
+      if (sel) { ctx.fillStyle = '#2a2230'; ctx.fillRect(x + 8, yy - 3, lw, 11); ctx.fillStyle = GOLD; ctx.fillRect(x + 8, yy - 3, 1, 11); }
+      ctx.drawImage(art.icon[ic], x + 12, yy - 1);
+      drawText(ctx, name, x + 24, yy, sel ? '#ffffff' : BONE); drawText(ctx, String(G.p[k]), x + 92, yy, GOLD);
+      drawText(ctx, desc.toUpperCase(), x + 108, yy, sel ? DIM : '#5a5262');
     });
-    const rx = x + 150;
-    [['HEALTH', `${Math.ceil(G.p.hp)} / ${maxHp()}`], ['STAMINA', maxSt()], ['DAMAGE', damage().toFixed(1)], ['ARMOUR', armor()], ['WEAPON', weapon().name], ['WEARING', ITEMS[G.p.armor].name], ['HEAD', G.p.head ? ITEMS[G.p.head].name : '-']]
-      .forEach(([a, b], i) => { drawText(ctx, a, rx, cy0 + i * 9, DIM); drawText(ctx, b, rx + 38, cy0 + i * 9, BONE); });
-    const known = PERK_IDS.filter((p) => G.p.perks[p]).length;
-    drawText(ctx, `PERKS LEARNED: ${known} / ${PERK_IDS.length}`, x + 10, cy0 + 64, known ? GOLD : DIM);
-    Object.keys(TRADES).forEach((t, i) => { const r = G.p.craft[t] || 0; drawText(ctx, TRADES[t].name, x + 10, cy0 + 76 + i * 9, r ? BONE : '#5a5262'); drawText(ctx, r ? `${RANKS[r]}${r < 3 ? ` · ${G.p.cpts[t] || 0}/${RANK_AT[r + 1]}` : ''}` : 'NOT LEARNED', x + 60, cy0 + 76 + i * 9, r ? GOLD : '#5a5262'); });
+    hint = G.p.lp ? '[SPACE] RAISE' : 'LEARNING POINTS COME WITH EACH LEVEL';
+    const yq = y0 + 72;
+    drawText(ctx, 'CARRYING', x + 12, yq, '#8a7a4a');
+    [['sword', weapon().name, `DAMAGE ${damage().toFixed(0)}`], ['shield', ITEMS[G.p.armor].name + (G.p.head ? ' + ' + ITEMS[G.p.head].name : ''), `ARMOUR ${armor()}`], ['heart', 'HEALTH', `${Math.ceil(G.p.hp)} / ${maxHp()}`], ['bolt', 'STAMINA', String(maxSt())]]
+      .forEach(([ic, a, b], i) => { ctx.drawImage(art.icon[ic], x + 12, yq + 10 + i * 10); drawText(ctx, a, x + 24, yq + 11 + i * 10, BONE); drawText(ctx, b, x + lw + 4, yq + 11 + i * 10, GOLD, { align: 'right' }); });
+    // where you stand
+    ctx.fillStyle = '#2a2230'; ctx.fillRect(x + lw + 10, y0 - 4, 1, h - 48);
+    drawText(ctx, 'CALLING', rx, y0, '#8a7a4a');
+    if (G.fac) {
+      const F = FACTIONS[G.fac], r = rankOf(G);
+      ctx.drawImage(art.icon[F.icon], rx, y0 + 10, 16, 16);
+      drawText(ctx, F.name.toUpperCase(), rx + 21, y0 + 11, GOLD); drawText(ctx, rankName(G), rx + 21, y0 + 20, BONE);
+      const sk = SKILLS[F.skill]; ctx.drawImage(art.icon[sk.icon] || art.icon.star, rx, y0 + 33);
+      drawText(ctx, `${sk.name} [R]`, rx + 12, y0 + 34, '#9fc8e0');
+      wrap(sk.desc, rw).forEach((ln, i) => drawText(ctx, ln, rx, y0 + 44 + i * 8, DIM));
+    } else wrap(ORDER.indexOf(G.ch) < 2 ? 'You belong to nobody. Three callings work this valley: the Ringers of the abbey, the Knappen of the mine, the Saumer of the pass road.' : 'You have sworn to no one yet. The Ringers, the Knappen and the Saumer would each have you. You may swear to one.', rw).forEach((ln, i) => drawText(ctx, ln, rx, y0 + 11 + i * 8, DIM));
+    drawText(ctx, 'STANDING', rx, y0 + 80, '#8a7a4a');
+    Object.keys(FACTIONS).forEach((f, i) => {
+      const F = FACTIONS[f], yy = y0 + 91 + i * 11, v = G.rep[f] || 0, mine = G.fac === f;
+      ctx.globalAlpha = mine || !G.fac ? 1 : 0.5; ctx.drawImage(art.icon[F.icon], rx, yy - 1); ctx.globalAlpha = 1;
+      drawText(ctx, F.name.toUpperCase(), rx + 12, yy, mine ? GOLD : BONE);
+      for (let k = 0; k < 8; k++) { ctx.fillStyle = k < v ? (mine ? GOLD : '#9fc8e0') : '#2a2230'; ctx.fillRect(rx + 92 + k * 6, yy + 1, 4, 4); }
+    });
+    drawText(ctx, `${headOf(G.ch)} · DAY ${G.day}`, rx, y + h - 30, '#5a5262');
   } else if (menu.tab === 1) {
-    const list = packList(), top = clamp(menu.sel - 5, 0, Math.max(0, list.length - 11));
-    list.slice(top, top + 11).forEach((id, j) => {
-      const i = top + j, it = ITEMS[id], sel = i === menu.sel, eq = G.p.weapon === id || G.p.armor === id || G.p.head === id; row(j, sel);
-      ctx.drawImage(art.icon[it.icon], x + 9, cy0 + j * 10 - 1);
-      drawText(ctx, it.name + (G.inv[id] > 1 ? ` X${G.inv[id]}` : ''), x + 21, cy0 + j * 10, sel ? '#ffffff' : BONE);
-      if (eq) drawText(ctx, 'E', x + 131, cy0 + j * 10, GOLD, { align: 'right' });
+    const list = packList(menu.grp);
+    if (!list.length) drawText(ctx, 'NOTHING OF THIS KIND.', x + 12, y0, DIM);
+    listRows(list, menu.sel, x + 8, y0, lw, 14, (id, lx, yy, on) => {
+      const it = ITEMS[id], eq = G.p.weapon === id || G.p.armor === id || G.p.head === id;
+      ctx.drawImage(art.icon[it.icon], lx, yy - 1);
+      drawText(ctx, it.name + (G.inv[id] > 1 ? ` X${G.inv[id]}` : ''), lx + 12, yy, on ? '#ffffff' : BONE);
+      if (eq) { ctx.fillStyle = GOLD; ctx.fillRect(x + lw - 2, yy + 1, 4, 4); drawText(ctx, 'WORN', x + lw - 5, yy, GOLD, { align: 'right' }); }
     });
     const id = list[menu.sel];
     if (id) {
-      const it = ITEMS[id], rx = x + 146;
-      drawText(ctx, it.name, rx, cy0, GOLD);
-      if (it.made) drawText(ctx, 'MADE BY YOUR HAND', rx, y + h - 22, '#8a7a4a');
-      const stat = it.type === 'weapon' ? `${(WCLASS[it.cls] || WCLASS.sword).label} · DAMAGE ${it.dmg} · REACH ${it.reach}` : it.type === 'armor' || it.type === 'head' ? `ARMOUR ${it.def}` : it.type === 'use' ? (it.buff ? `LASTS ${BUFFS[it.buff].dur} SECONDS` : `HEALS ${it.heal}`) : it.type === 'mat' ? 'MATERIAL' : it.type === 'ammo' ? 'AMMUNITION' : '';
-      if (stat) drawText(ctx, stat, rx, cy0 + 10, BONE);
-      wrap(it.desc || '', 128).forEach((ln, i) => drawText(ctx, ln, rx, cy0 + 22 + i * 8, DIM));
-      const act = it.type === 'head' ? (G.p.head === id ? '[SPACE] TAKE OFF' : '[SPACE] PUT ON') : it.type === 'weapon' || it.type === 'armor' ? '[SPACE] EQUIP' : it.type === 'use' ? '[SPACE] USE' : '';
-      if (act) drawText(ctx, act, rx, y + h - 12, DIM);
+      const it = ITEMS[id];
+      itemCard(it, rx, y0, rw, id);
+      if (it.made) drawText(ctx, 'MADE BY YOUR HAND', rx, y + h - 40, '#8a7a4a');
+      if (worth(id) > 0) drawText(ctx, `WORTH ${sellFor(id)}`, rx, y + h - 30, '#5a5262');
+      hint = it.type === 'head' ? (G.p.head === id ? '[SPACE] TAKE OFF' : '[SPACE] PUT ON') : it.type === 'weapon' || it.type === 'armor' ? '[SPACE] EQUIP' : it.type === 'use' ? '[SPACE] USE' : '';
     }
-    drawText(ctx, `GOLD: ${G.inv.gold}`, x + 10, y + h - 12, GOLD);
-  } else if (menu.tab === 3) {
-    const known = PERK_IDS.filter((p) => G.p.perks[p]).length;
-    PERK_IDS.forEach((p, i) => {
-      const sel = i === menu.sel, has = !!G.p.perks[p]; row(i, sel);
-      // a filled diamond for what you know, an empty one for what you do not
-      const dx = x + 12, dy = cy0 + i * 10 + 2; ctx.fillStyle = has ? GOLD : '#4a4252';
-      ctx.fillRect(dx, dy - 2, 1, 5); ctx.fillRect(dx - 1, dy - 1, 3, 3); ctx.fillRect(dx - 2, dy, 5, 1);
-      if (!has) { ctx.fillStyle = sel ? '#2a2230' : '#15111a'; ctx.fillRect(dx, dy - 1, 1, 3); ctx.fillRect(dx - 1, dy, 3, 1); }
-      drawText(ctx, PERKS[p].name, x + 20, cy0 + i * 10, has ? (sel ? '#ffffff' : GOLD) : sel ? BONE : '#6a6272');
+  } else if (menu.tab === 2) {
+    const list = questList(menu.grp);
+    if (!list.length) drawText(ctx, menu.grp === 2 ? 'NOTHING FINISHED YET.' : 'NOTHING WRITTEN HERE.', x + 12, y0, DIM);
+    listRows(list, menu.sel, x + 8, y0, lw, 14, (q, lx, yy, on) => {
+      const Q = QUESTS[q], st = G.q[q].state;
+      ctx.drawImage(art.icon[st === 'done' ? 'done' : st === 'failed' ? 'lock' : Q.fac ? FACTIONS[Q.fac].icon : Q.main ? 'main' : 'side'], lx, yy - 1);
+      drawText(ctx, Q.name, lx + 12, yy, on ? '#ffffff' : st ? '#8a8294' : Q.main ? GOLD : BONE);
     });
-    const p = PERK_IDS[menu.sel], rx = x + 146, has = !!G.p.perks[p];
-    drawText(ctx, PERKS[p].name, rx, cy0, has ? GOLD : BONE);
-    drawText(ctx, has ? 'LEARNED' : 'NOT YET LEARNED', rx, cy0 + 10, has ? '#9fc8a0' : '#6a6272');
-    wrap(has ? PERKS[p].desc : 'You do not know what this does. Someone on the Grey Coast can teach it, or it must be earned.', 128).forEach((ln, i) => drawText(ctx, ln, rx, cy0 + 24 + i * 8, has ? BONE : '#5a5262'));
-    drawText(ctx, `KNOWN: ${known} / ${PERK_IDS.length}`, rx, y + h - 12, GOLD);
-    drawText(ctx, `LEARNING POINTS: ${G.p.lp}`, x + 10, y + h - 12, G.p.lp ? GOLD : DIM);
-  } else {
-    if (!G.qorder.length) drawText(ctx, 'NOTHING WRITTEN YET.', x + 10, cy0, DIM);
-    G.qorder.forEach((q, i) => { const sel = i === menu.sel, done = G.q[q].state === 'done'; row(i, sel); drawText(ctx, QUESTS[q], x + 10, cy0 + i * 10, sel ? '#ffffff' : done ? '#5a5262' : BONE); if (done) drawText(ctx, 'DONE', x + 133, cy0 + i * 10, '#5a8a5a', { align: 'right' }); });
-    const q = G.qorder[menu.sel];
+    const q = list[menu.sel];
     if (q) {
-      const rx = x + 144, lines = [];
-      G.q[q].log.forEach((e, i) => { if (i) lines.push(''); lines.push(...wrap(e, 134)); });
+      const Q = QUESTS[q], st = G.q[q].state, lines = [];
+      drawText(ctx, Q.name, rx, y0, GOLD);
+      drawText(ctx, st === 'done' ? 'DONE' : st === 'failed' ? 'FAILED' : Q.main ? 'MAIN QUEST' : Q.fac ? `${FACTIONS[Q.fac].name.toUpperCase()} · SIDE QUEST` : 'SIDE QUEST', rx, y0 + 9, st === 'done' ? '#9fc8a0' : st === 'failed' ? BLOOD : Q.main ? '#e8c070' : '#9fc8e0');
+      G.q[q].log.forEach((e, i) => { if (i) lines.push(null); lines.push(...wrap(e, rw).map((s) => [s, i === G.q[q].log.length - 1])); });
       const max = 15, show = lines.slice(Math.max(0, lines.length - max));
-      show.forEach((ln, i) => drawText(ctx, ln, rx, cy0 - 2 + i * 8, i >= show.length - wrap(G.q[q].log[G.q[q].log.length - 1], 134).length ? BONE : DIM));
+      show.forEach((ln, i) => { if (ln) drawText(ctx, ln[0], rx, y0 + 22 + i * 8, ln[1] ? BONE : '#6a6272'); });
     }
+    hint = 'THE LAST ENTRY IS WHAT TO DO NEXT';
+  } else if (menu.tab === 3) {
+    if (menu.grp === 2) {
+      const ts = Object.keys(TRADES);
+      listRows(ts, menu.sel, x + 8, y0, lw, 14, (t, lx, yy, on) => {
+        const r = G.p.craft[t] || 0;
+        ctx.globalAlpha = r ? 1 : 0.4; ctx.drawImage(art.icon[TRADES[t].icon] || art.icon.star, lx, yy - 1); ctx.globalAlpha = 1;
+        drawText(ctx, TRADES[t].name, lx + 12, yy, r ? (on ? '#ffffff' : BONE) : '#6a6272'); drawText(ctx, r ? RANKS[r] : 'UNLEARNED', x + lw + 2, yy, r ? GOLD : '#5a5262', { align: 'right' });
+      });
+      const t = ts[menu.sel], T = TRADES[t], r = G.p.craft[t] || 0;
+      ctx.drawImage(art.icon[T.icon] || art.icon.star, rx, y0 - 1, 16, 16);
+      drawText(ctx, T.name, rx + 21, y0, GOLD); drawText(ctx, r ? RANKS[r] : 'NOT LEARNED', rx + 21, y0 + 9, r ? BONE : '#6a6272');
+      let yy = y0 + 24;
+      if (r && r < 3) { const need = RANK_AT[r + 1], v = Math.min(need, G.p.cpts[t] || 0);
+        ctx.fillStyle = '#2a2230'; ctx.fillRect(rx, yy, 100, 3); ctx.fillStyle = GOLD; ctx.fillRect(rx, yy, Math.round(100 * v / need), 3); drawText(ctx, `${v} / ${need}`, rx + 106, yy - 2, DIM); yy += 10; }
+      const txt = !r ? `Nobody has shown you this. ${T.first || 'Somebody in the valley teaches the beginnings of it.'}` : r >= 3 ? `You are a master. You work at ${T.place.toLowerCase()}.` : capped(t) ? `You have gone as far as you can alone. ${T.master} keep the rest of this trade.` : `You work at ${T.place.toLowerCase()}. Every piece you make teaches you. Past ${RANKS[Math.max(1, G.p.cap[t] || 1)].toLowerCase()}, ${T.master} must show you more.`;
+      wrap(txt, rw).forEach((ln, i) => drawText(ctx, ln, rx, yy + i * 8, DIM));
+    } else {
+      const list = perkList(menu.grp), F = G.fac && FACTIONS[G.fac];
+      if (menu.grp === 1 && !G.fac) wrap('What a calling teaches, it teaches only to its own. Swear to one in Kaltbruck.', lw - 8).forEach((ln, i) => drawText(ctx, ln, x + 12, y0 + i * 8, DIM));
+      listRows(list, menu.sel, x + 8, y0, lw, 14, (p, lx, yy, on) => {
+        const has = !!G.p.perks[p];
+        ctx.globalAlpha = has ? 1 : 0.35; ctx.drawImage(art.icon[PERKS[p].icon] || art.icon.star, lx, yy - 1); ctx.globalAlpha = 1;
+        drawText(ctx, PERKS[p].name, lx + 12, yy, has ? (on ? '#ffffff' : GOLD) : on ? BONE : '#6a6272');
+        if (has) ctx.drawImage(art.icon.done, x + lw - 6, yy - 1);
+      });
+      const p = list[menu.sel];
+      if (p) {
+        const has = !!G.p.perks[p], K = PERKS[p];
+        ctx.globalAlpha = has ? 1 : 0.5; ctx.drawImage(art.icon[K.icon] || art.icon.star, rx, y0 - 1, 16, 16); ctx.globalAlpha = 1;
+        drawText(ctx, K.name, rx + 21, y0, has ? GOLD : BONE); drawText(ctx, has ? 'LEARNED' : 'NOT YET LEARNED', rx + 21, y0 + 9, has ? '#9fc8a0' : '#6a6272');
+        wrap(K.desc, rw).forEach((ln, i) => drawText(ctx, ln, rx, y0 + 24 + i * 8, has ? BONE : DIM));
+        if (!has && K.from) wrap(K.from, rw).forEach((ln, i) => drawText(ctx, ln, rx, y0 + 62 + i * 8, '#8a7a4a'));
+      }
+      if (menu.grp === 1 && F) { const sk = SKILLS[F.skill]; ctx.drawImage(art.icon[sk.icon] || art.icon.star, rx, y + h - 50); drawText(ctx, `${sk.name} [R]`, rx + 12, y + h - 49, '#9fc8e0'); wrap(sk.desc, rw).slice(0, 3).forEach((ln, i) => drawText(ctx, ln, rx, y + h - 40 + i * 8, DIM)); }
+      hint = `${Object.keys(PERKS).filter((k) => G.p.perks[k]).length} KNOWN · ${G.p.lp} LEARNING POINTS`;
+    }
+  } else {
+    // the valley, the frost on it, and where the story wants you
+    mapC ||= world.buildMap();
+    const mx = x + 10, my = y + 28, MWd = world.MW, snow = snowOf(G);
+    ctx.fillStyle = art.INK; ctx.fillRect(mx - 1, my - 1, MWd + 2, world.ROWS + 2);
+    ctx.drawImage(mapC, mx, my);
+    ctx.fillStyle = 'rgba(225,238,248,0.42)'; ctx.fillRect(mx, my, MWd, clamp(snow, 0, world.ROWS));
+    ctx.fillStyle = 'rgba(160,215,240,0.9)'; if (snow < world.ROWS) for (let i = 0; i < MWd; i += 3) ctx.fillRect(mx + i, my + snow, 2, 1);
+    for (const [name, reg, tx2, ty2] of MAPNAMES) if (G.seen[reg]) drawText(ctx, name, mx + tx2, my + ty2, '#ffffff', { align: 'center', outline: art.INK });
+    const z = world.zoneOf(P.x, P.y), out = z.id === 'main', me = out ? [P.x / TS, P.y / TS] : z.house ? world.HOUSES[z.id.slice(2)].out : ZONE_AT[z.id] || PL.start;
+    const goal = chap().where?.(G);
+    if (goal && blink(3)) { const gx = mx + Math.round(goal[0]), gy = my + Math.round(goal[1]); ctx.fillStyle = art.INK; ctx.fillRect(gx - 3, gy - 3, 7, 7); ctx.fillStyle = GOLD; ctx.fillRect(gx - 2, gy, 5, 1); ctx.fillRect(gx, gy - 2, 1, 5); ctx.fillRect(gx - 1, gy - 1, 3, 3); }
+    { const ux = mx + Math.round(me[0]), uy = my + Math.round(me[1]); ctx.fillStyle = art.INK; ctx.fillRect(ux - 2, uy - 2, 5, 5); ctx.fillStyle = blink(4) ? '#ffffff' : '#ff5a4a'; ctx.fillRect(ux - 1, uy - 1, 3, 3); }
+    const lx = mx + MWd + 12, lwd = w - MWd - 32;
+    drawText(ctx, headOf(G.ch), lx, my, '#8a7a4a');
+    const C = chap(); wrap(typeof C.title === 'function' ? C.title(G) : C.title, lwd).forEach((ln, i) => drawText(ctx, ln, lx, my + 10 + i * 9, GOLD));
+    const g = C.goal?.(G) || '';
+    drawText(ctx, 'MAIN QUEST', lx, my + 34, '#8a7a4a');
+    wrap(g || 'THE VALLEY IS YOURS.', lwd).forEach((ln, i) => drawText(ctx, ln, lx, my + 44 + i * 8, BONE));
+    const ky = my + 84;
+    ctx.fillStyle = '#ff5a4a'; ctx.fillRect(lx + 1, ky + 1, 3, 3); drawText(ctx, 'YOU', lx + 10, ky, DIM);
+    ctx.fillStyle = GOLD; ctx.fillRect(lx, ky + 12, 5, 1); ctx.fillRect(lx + 2, ky + 10, 1, 5); drawText(ctx, 'MAIN QUEST', lx + 10, ky + 10, DIM);
+    ctx.fillStyle = 'rgba(160,215,240,0.9)'; ctx.fillRect(lx, ky + 22, 5, 1); drawText(ctx, 'THE FROST LINE', lx + 10, ky + 20, DIM);
+    wrap(out ? AREA[region] || '' : `${AREA[region] || ''} (inside)`, lwd).forEach((ln, i) => drawText(ctx, ln.toUpperCase(), lx, ky + 38 + i * 8, '#9fc8e0'));
+    hint = 'PLACES ARE NAMED ONCE YOU HAVE BEEN THERE';
   }
+  drawText(ctx, hint, x + 10, y + h - 11, hint.startsWith('[') ? GOLD : '#6a6272');
+  drawText(ctx, (gs ? '[A/D] GROUP · ' : '') + '[K/L] TAB · [ESC] CLOSE', x + w - 10, y + h - 11, DIM, { align: 'right' });
 }
 function drawCard() {
   ctx.fillStyle = mode === 'dead' ? `rgba(20,4,8,${clamp(card.t / 1.2, 0, 0.92)})` : 'rgba(6,5,10,0.94)'; ctx.fillRect(0, 0, W, H);
   if (mode === 'dead') {
     ctx.globalAlpha = clamp((card.t - 0.6) / 1, 0, 1);
-    drawText(ctx, 'THE FEN TAKES YOU', W / 2, 78, BLOOD, { align: 'center', scale: 2, outline: art.INK });
+    drawText(ctx, 'THE COLD TAKES YOU', W / 2, 78, BLOOD, { align: 'center', scale: 2, outline: art.INK });
     drawText(ctx, 'YOU WAKE BY THE LAST FIRE YOU RESTED AT.', W / 2, 100, DIM, { align: 'center' });
     ctx.globalAlpha = 1; return;
   }
-  const y0 = H / 2 - card.lines.length * 6;
-  card.lines.forEach((ln, i) => { ctx.globalAlpha = clamp(card.t * 1.2 - i * 0.8, 0, 1); drawText(ctx, ln, W / 2, y0 + i * 12, i === card.lines.length - 1 ? GOLD : BONE, { align: 'center' }); });
+  let y0 = H / 2 - card.lines.length * 6;
+  if (card.head) {
+    ctx.globalAlpha = clamp(card.t * 1.5, 0, 1);
+    drawText(ctx, card.head, W / 2, y0 - 34, DIM, { align: 'center' });
+    drawText(ctx, card.title, W / 2, y0 - 22, GOLD, { align: 'center', scale: 2, outline: art.INK });
+    const w = Math.round(60 * clamp(card.t, 0, 1)); ctx.fillStyle = EDGE; ctx.fillRect(W / 2 - w, y0 - 2, w * 2, 1);
+    y0 += 14;
+  }
+  card.lines.forEach((ln, i) => { ctx.globalAlpha = clamp(card.t * 1.2 - i * 0.8 - (card.head ? 0.8 : 0), 0, 1); drawText(ctx, ln, W / 2, y0 + i * 12, i === card.lines.length - 1 ? GOLD : BONE, { align: 'center' }); });
   ctx.globalAlpha = 1;
   if (card.t > 1 && blink()) drawText(ctx, IS_TOUCH ? 'TAP' : 'SPACE', W / 2, H - 16, DIM, { align: 'center' });
 }
 function drawTitle() {
   ctx.fillStyle = 'rgba(6,5,12,0.35)'; ctx.fillRect(0, 0, W, H);
-  drawText(ctx, 'RÜESTELI', W / 2, 46, BONE, { align: 'center', scale: 3, outline: art.INK });
+  drawText(ctx, 'RUESTELI', W / 2, 46, BONE, { align: 'center', scale: 3, outline: art.INK });
   ctx.fillStyle = EDGE; ctx.fillRect(W / 2 - 50, 70, 100, 1);
-  drawText(ctx, 'A DARK TALE OF THE GREY FEN', W / 2, 76, GOLD, { align: 'center', outline: art.INK });
+  drawText(ctx, 'A DARK TALE OF THE HIGH VALLEY', W / 2, 76, GOLD, { align: 'center', outline: art.INK });
   if (hasSave) {
     if (blink()) drawText(ctx, IS_TOUCH ? 'TAP TO CONTINUE' : 'SPACE: CONTINUE', W / 2, 112, '#ffffff', { align: 'center', outline: art.INK });
     if (!IS_TOUCH) drawText(ctx, 'N: NEW GAME', W / 2, 123, DIM, { align: 'center', outline: art.INK });
-  } else if (blink()) drawText(ctx, IS_TOUCH ? 'TAP TO BEGIN' : 'PRESS SPACE TO BEGIN', W / 2, 114, '#ffffff', { align: 'center', outline: art.INK });
+  } else if (blink()) drawText(ctx, IS_TOUCH ? 'TAP TO BEGIN' : 'PRESS SPACE OR N TO BEGIN', W / 2, 114, '#ffffff', { align: 'center', outline: art.INK });
   if (!IS_TOUCH) drawText(ctx, 'KEYBOARD OR GAMEPAD · NO MOUSE NEEDED · M MUTES · V VOICES', W / 2, H - 12, DIM, { align: 'center', outline: art.INK });
 }
 
@@ -1786,6 +2251,8 @@ function render() {
     if (mode === 'dialog') drawDialog();
     else if (mode === 'menu') drawMenu();
     else if (mode === 'craft') drawCraft();
+    else if (mode === 'shop') drawShop();
+    else if (mode === 'pause') drawPause();
     else if (mode === 'card' || mode === 'dead') drawCard();
   }
   if (fade) { ctx.fillStyle = `rgba(4,3,8,${clamp(1 - Math.abs(fade.t - 0.4) / 0.4, 0, 1)})`; ctx.fillRect(0, 0, W, H); }
@@ -1806,5 +2273,15 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 
-window.__game = { get dlg() { return dlg; }, get card() { return card; }, get G() { return G; }, P, A, get actors() { return actors; }, get mode() { return mode; }, startGame, save, world,
-  tp(tx, ty) { P.x = px(tx); P.y = py(ty); snapCam(); } };
+window.__game = { get shop() { return shop; }, get menu() { return menu; }, get siege() { return siege; }, get things() { return things; }, hostile, kill, CH, NPCS, QUESTS, GATE, setChapter, openMenu, openShop, get dlg() { return dlg; }, get card() { return card; }, get G() { return G; }, P, A, get actors() { return actors; }, get mode() { return mode; }, startGame, save, world,
+  tp(tx, ty) { P.x = px(tx); P.y = py(ty); snapCam(); },
+  // test hooks: say a topic as if chosen, use the nearest thing whose label matches, click through whatever opened
+  skip() { let n = 0; while (mode === 'dialog' && dlg && n++ < 60) { if (dlg.options) closeDialog(); else dlg.after(); } },
+  talk(id, tid) { const n = NPCS[id], tp = n.topics.find((x) => x.id === tid); if (!tp) return 'NO TOPIC ' + id + '.' + tid; if (tp.cond && !tp.cond(G, A)) return 'COND FAILS ' + id + '.' + tid;
+    G.f['met_' + id] = 1; G.f['t_' + id + '_' + tid] = 1; if (typeof tp.say === 'function') tp.say(G, A); tp.then?.(G, A); this.skip(); return 'ok'; },
+  topics(id) { dlg = { npc: NPCS[id], id }; const r = availTopics().map((x) => x.id); dlg = null; return r; },
+  use(sub) { let best = null, bd = 80; for (const th of things) { const l = th.label && th.label(); if (!l || !l.includes(sub)) continue; const d = Math.hypot(th.x - P.x, th.y - P.y); if (d < bd) { bd = d; best = th; } }
+    if (!best) return 'NO THING ' + sub; best.use(); this.skip(); return 'ok'; },
+  killId(id) { const a = actors.find((o) => o.id === id && !o.dead); if (!a) return 'NO ACTOR ' + id; kill(a); return 'ok'; },
+  killSiege() { let n = 0; for (const a of actors) if (a.siege && !a.dead) { kill(a); n++; } return n; },
+  blocked, get fade() { return fade; }, get toasts() { return toasts.map((x) => x.text); } };

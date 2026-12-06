@@ -80,9 +80,14 @@ const AREAS = {
   // low and slow, a cello line and something knocking on a trunk
   wood: { sd: 0.56, ch: [[33, 40, 48], [29, 36, 48], [31, 38, 50], [28, 40, 47]], drone: 0.62, tw: 'sawtooth', tv: 0.085, tl: 7, ta: 0.25, play: 0.95, knock: true, bass: [0, 10], bw: 'triangle',
     tune: [[57, _, _, _, _, _, 60, _, 59, _, _, _, _, _, _, _], [52, _, _, _, _, _, _, _, 55, _, 57, _, _, _, _, _], [59, _, _, _, _, _, 62, _, 60, _, _, _, 59, _, _, _], [56, _, _, _, _, _, _, _, 52, _, _, _, _, _, _, _]] },
-  // a small organ behind the palisade: a hymn in D minor, sung low
-  village: { sd: 0.66, ch: [[38, 45, 53], [34, 41, 50], [31, 38, 46], [33, 40, 49]], drone: 0.36, tw: 'sine', tv: 0.19, tl: 9, ta: 0.2, play: 1, organ: true,
-    tune: [[69, _, _, _, _, _, _, _, 74, _, _, _, 72, _, _, _], [70, _, _, _, _, _, _, _, 69, _, _, _, 65, _, _, _], [67, _, _, _, _, _, 70, _, 69, _, _, _, _, _, _, _], [69, _, _, _, _, _, _, _, 73, _, _, _, _, _, _, _]] },
+  // behind the palisade: a plucked tune by somebody's fire, the kind people hum while they work
+  village: { sd: 0.3, ch: [[38, 45, 53], [36, 43, 52], [41, 48, 57], [33, 40, 52]], drone: 0.14, tw: 'triangle', tv: 0.2, tl: 3.5, ta: 0.01, play: 0.92, bass: [0, 8], bw: 'triangle',
+    arp: [1, _, 2, _, 1, _, 2, 1, _, 2, _, 1, 2, _, 1, _],
+    tune: [[69, _, _, _, 72, _, 74, _, _, _, 72, _, 69, _, 67, _], [67, _, _, _, 64, _, 67, _, 72, _, _, _, _, _, 71, _], [72, _, _, _, 77, _, 76, _, _, _, 72, _, 69, _, 72, _], [69, _, _, _, _, _, 64, _, 67, _, 69, _, _, _, _, _]] },
+  // a market town: the same valley tune squared off, with a walking bass under it
+  town: { sd: 0.34, ch: [[33, 40, 48], [38, 45, 53], [31, 38, 47], [36, 43, 52]], drone: 0.16, tw: 'triangle', tv: 0.18, tl: 3, ta: 0.01, play: 0.95, bass: [0, 4, 8, 12], bw: 'triangle',
+    arp: [1, 2, _, 1, 2, _, 1, _, 1, 2, _, 1, 2, _, 2, _],
+    tune: [[69, _, 72, _, 76, _, _, _, 74, _, 72, _, 71, _, _, _], [69, _, _, _, 74, _, 77, _, 76, _, _, _, 74, _, _, _], [67, _, 71, _, 74, _, _, _, 72, _, 71, _, 67, _, _, _], [72, _, _, _, 71, _, 67, _, 69, _, _, _, _, _, _, _]] },
   // sour, slow, glassy: notes that do not quite agree with each other
   fen: { sd: 0.7, ch: [[38, 44, 51], [37, 44, 50], [38, 44, 53], [36, 42, 51]], drone: 0.55, tw: 'sine', tv: 0.15, tl: 8, play: 0.75, sour: true, to: 12,
     tune: [[74, _, _, _, _, _, 75, _, _, _, _, _, _, _, 68, _], [_, _, _, _, 69, _, _, _, _, _, 63, _, _, _, _, _], [74, _, _, _, _, _, _, _, 80, _, _, _, 75, _, _, _], [_, _, 68, _, _, _, _, _, 62, _, _, _, _, _, _, _]] },
@@ -98,9 +103,10 @@ const AREAS = {
   // the wreckers' rock: a dirge over the surf, a bell-note far out
   rock: { sd: 0.74, ch: [[26, 33, 41], [29, 36, 45], [24, 31, 40], [25, 33, 40]], drone: 0.6, tw: 'sine', tv: 0.17, tl: 10, ta: 0.25, play: 0.9, organ: true, swell: true, sour: true,
     tune: [[74, _, _, _, _, _, _, _, 72, _, _, _, 69, _, _, _], [77, _, _, _, _, _, _, _, _, _, _, _, 76, _, _, _], [72, _, _, _, _, _, 70, _, 67, _, _, _, _, _, _, _], [69, _, _, _, _, _, _, _, 68, _, _, _, _, _, _, _]] },
-  // under a roof: the hymn again, very quiet, as if from the next room
-  home: { sd: 0.72, ch: [[38, 45, 53], [43, 50, 58], [34, 41, 50], [33, 40, 49]], drone: 0.26, tw: 'sine', tv: 0.13, tl: 9, ta: 0.3, play: 0.8, organ: true,
-    tune: [[_, _, _, _, 69, _, _, _, _, _, _, _, 65, _, _, _], [_, _, _, _, 70, _, _, _, _, _, _, _, 67, _, _, _], [_, _, _, _, 65, _, _, _, 69, _, _, _, _, _, _, _], [_, _, _, _, 64, _, _, _, _, _, _, _, _, _, _, _]] },
+  // under a roof: the village tune, slower and softer, as if somebody were humming it by the hearth
+  home: { sd: 0.42, ch: [[38, 45, 53], [36, 43, 52], [41, 48, 57], [33, 40, 52]], drone: 0.12, tw: 'sine', tv: 0.13, tl: 5, ta: 0.05, play: 0.8,
+    arp: [1, _, _, _, 2, _, _, _, 1, _, _, _, 2, _, _, _],
+    tune: [[69, _, _, _, _, _, 74, _, _, _, 72, _, _, _, _, _], [67, _, _, _, 64, _, _, _, 72, _, _, _, _, _, _, _], [72, _, _, _, _, _, 76, _, _, _, 72, _, _, _, _, _], [69, _, _, _, _, _, 64, _, _, _, 69, _, _, _, _, _]] },
 };
 let area = AREAS.heath, areaNext = AREAS.heath, danger = 0, dangerT = 0;
 export function setArea(k) { areaNext = AREAS[k] || AREAS[k.startsWith('h_') ? 'home' : 'heath']; }
@@ -207,6 +213,7 @@ export function setRain(on) {
   rainOn = on;
   if (rainGain) rainGain.gain.setTargetAtTime(on ? 0.07 : 0, ac.currentTime, 1);
 }
+export const isMuted = () => muted;
 export function toggleMute() {
   muted = !muted;
   localStorage.setItem('ruesteli-muted', muted ? '1' : '0');
@@ -214,6 +221,14 @@ export function toggleMute() {
   return muted;
 }
 
+// a cow-bell at a dead throat: flat, cracked, and never quite in time
+export function clank(vol = 1) {
+  if (!ac || vol <= 0.02) return;
+  const f = 520 + Math.random() * 120;
+  for (const [m, v, d] of [[1, 0.5, 0.5], [1.48, 0.35, 0.34], [2.6, 0.2, 0.2], [3.9, 0.1, 0.12]]) tone(f * m, d, { type: 'square', v: v * vol * 0.11, a: 0.002 });
+  noise(0.03, { v: 0.12 * vol, f: 3200 });
+  if (Math.random() < 0.6) tone(f * 0.98, 0.4, { type: 'square', v: 0.04 * vol, a: 0.002, at: 0.16 + Math.random() * 0.12 });
+}
 export function bell(vol = 1) {
   if (!ac) return;
   for (const [mult, v, d] of [[1, 0.5, 5], [2.0, 0.3, 3.5], [2.76, 0.22, 2.4], [5.4, 0.1, 1.2], [0.5, 0.3, 6]])
@@ -222,9 +237,9 @@ export function bell(vol = 1) {
 }
 
 // one babbled syllable: a buzzing throat shaped by two vowel formants
-export function syllable({ f, dur = 0.09, vowel = [700, 1200], type = 'sawtooth', v = 0.1, slide = 0, rough = 0 }) {
+export function syllable({ f, dur = 0.09, vowel = [700, 1200], type = 'sawtooth', v = 0.1, slide = 0, rough = 0, at = 0 }) {
   if (!ac) return;
-  const t = ac.currentTime, g = ac.createGain();
+  const t = ac.currentTime + at, g = ac.createGain();
   g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + 0.014);
   g.gain.setValueAtTime(v, t + dur * 0.55); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
   const src = [[f, 1]];
@@ -274,3 +289,193 @@ export const sfx = {
   death() { [220, 185, 147, 110].forEach((f, i) => tone(f, 1.4, { type: 'sine', v: 0.25, at: i * 0.35, a: 0.1 })); },
   splash() { noise(0.15, { v: 0.12, f: 1200, type: 'bandpass', q: 1, f2: 500 }); },
 };
+
+// --- creature voices: every kind of foe has its own throat.
+//   see: the moment it notices you    growl: now and then while it fights    atk: as it commits
+//   bite: when a blow lands on you    hurt / die
+let cv = 1;
+// a voiced cry: a pitch contour through a throat (lowpass), roughened by a flutter (trem) and a wobble (vib)
+function cry(freqs, dur, { type = 'sawtooth', v = 0.15, at = 0, a = 0.03, lp = 0, q = 1, trem = 0, depth = 0.8, vib = 0, vd = 0 } = {}) {
+  if (!ac) return;
+  const t = ac.currentTime + Math.max(0, at), o = ac.createOscillator(), g = ac.createGain();
+  o.type = type;
+  if (freqs.length > 1) o.frequency.setValueCurveAtTime(Float32Array.from(freqs, (f) => Math.max(25, f)), t, dur); else o.frequency.setValueAtTime(freqs[0], t);
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v * cv, t + Math.min(a, dur * 0.5));
+  g.gain.setValueAtTime(v * cv, t + dur * 0.6); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  let node = o;
+  if (lp) { const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = lp; f.Q.value = q; node.connect(f); node = f; }
+  if (trem) {
+    const am = ac.createGain(), l = ac.createOscillator(), lg = ac.createGain();
+    am.gain.value = 1 - depth * 0.5; l.type = 'sawtooth'; l.frequency.value = trem * (0.9 + Math.random() * 0.2); lg.gain.value = depth * 0.5;
+    l.connect(lg); lg.connect(am.gain); l.start(t); l.stop(t + dur + 0.05); node.connect(am); node = am;
+  }
+  if (vib) { const l = ac.createOscillator(), lg = ac.createGain(); l.frequency.value = vib; lg.gain.value = vd; l.connect(lg); lg.connect(o.frequency); l.start(t); l.stop(t + dur + 0.05); }
+  node.connect(g); g.connect(sfxBus);
+  o.start(t); o.stop(t + dur + 0.05);
+}
+const hiss = (dur, o = {}) => noiseOn(sfxBus, dur, { ...o, v: (o.v ?? 0.2) * cv });
+const say = (f, dur, vowel, o = {}) => syllable({ f, dur, vowel, ...o, v: (o.v ?? 0.16) * cv });
+const click = (f, at = 0, v = 0.1) => { tone(f, 0.025, { type: 'square', v: v * cv, at }); hiss(0.02, { v: v * 1.6, f: f * 1.6, type: 'bandpass', q: 3, at }); };
+const bubbles = (n, at = 0, v = 0.07) => { for (let i = 0; i < n; i++) cry([130 + Math.random() * 120, 300 + Math.random() * 160], 0.08, { type: 'sine', v, at: at + i * 0.09 + Math.random() * 0.04, a: 0.01 }); };
+const jit = () => 0.94 + Math.random() * 0.12;
+const VA = [800, 1200], VE = [500, 1900], VO = [450, 800], VU = [320, 800], VI = [300, 2300], VAE = [700, 1700];
+
+// wolves: a howl when they find you, a low rolling growl while they circle, a snarl and then the worrying of teeth
+const wolfish = (p, long = 1) => ({
+  see() { const j = jit() * p; cry([290, 320, 465, 480, 470, 440, 300].map((f) => f * j), 1.9 * long, { type: 'triangle', v: 0.2, a: 0.18, lp: 1500, vib: 5, vd: 5 }); cry([292, 322, 470, 486, 474, 444, 300].map((f) => f * j * 2), 1.9 * long, { type: 'sine', v: 0.04, a: 0.3 }); hiss(1.4 * long, { v: 0.03, f: 900, type: 'bandpass', q: 2, a: 0.4 }); },
+  growl() { const j = jit() * p; cry([96, 88, 93, 82].map((f) => f * j), 0.95 * long, { v: 0.26, a: 0.15, lp: 520, trem: 27, depth: 0.95 }); hiss(0.9 * long, { v: 0.05, f: 380, a: 0.2 }); },
+  atk() { const j = jit() * p; cry([120, 185, 140].map((f) => f * j), 0.36, { v: 0.3, a: 0.04, lp: 1100, trem: 40, depth: 0.9 }); hiss(0.3, { v: 0.14, f: 1900, type: 'bandpass', q: 1.5, a: 0.03 }); },
+  bite() { for (let i = 0; i < 4; i++) { const at = i * 0.075 + Math.random() * 0.02; cry([170 * p * jit(), 105 * p], 0.075, { v: 0.3, at, a: 0.008, lp: 1400, trem: 48 }); hiss(0.07, { v: 0.3, f: 1100 + Math.random() * 1300, type: 'bandpass', q: 2, at }); } },
+  hurt() { cry([700, 980, 520].map((f) => f * p * jit()), 0.19, { type: 'triangle', v: 0.17, a: 0.01 }); },
+  die() { const j = jit() * p; cry([640, 570, 390, 290].map((f) => f * j), 0.75 * long, { type: 'triangle', v: 0.15, a: 0.03, vib: 8, vd: 14 }); },
+});
+// living men: each band has its own shout
+const man = (f, rough, see) => ({
+  see,
+  growl() { say(f * 0.8 * jit(), 0.13, VU, { rough, slide: -0.15, v: 0.09 }); },
+  atk() { say(f * 1.35 * jit(), 0.13, VA, { rough, slide: -0.3, v: 0.19 }); },
+  hurt() { say(f * 1.1 * jit(), 0.15, VO, { rough, slide: -0.4, v: 0.16 }); },
+  die() { say(f * 1.2, 0.55, VA, { rough, slide: -0.55, v: 0.18 }); say(f * 0.7, 0.3, VU, { rough: rough + 0.3, slide: -0.3, v: 0.1, at: 0.5 }); },
+});
+const brute = (f) => ({
+  see() { cry([f, f * 1.5, f * 1.3, f * 0.8], 0.9, { v: 0.2, a: 0.08, lp: 700, trem: 19, depth: 0.7 }); say(f * 1.4, 0.7, VO, { rough: 0.8, slide: -0.3, v: 0.2 }); },
+  growl() { cry([f * 0.8, f * 0.7], 0.5, { v: 0.16, a: 0.1, lp: 400, trem: 15 }); hiss(0.45, { v: 0.06, f: 500, type: 'bandpass', q: 1.5, a: 0.15 }); },
+  atk() { say(f * 1.5, 0.3, VA, { rough: 0.9, slide: -0.4, v: 0.24 }); cry([f * 1.2, f * 0.7], 0.3, { v: 0.14, lp: 600, trem: 22 }); },
+  hurt() { say(f * 1.2, 0.2, VO, { rough: 0.8, slide: -0.35, v: 0.2 }); },
+  die() { say(f * 1.3, 0.9, VO, { rough: 0.9, slide: -0.6, v: 0.24 }); cry([f, f * 0.45], 1.1, { v: 0.14, a: 0.1, lp: 420, trem: 12 }); },
+});
+const bones = (p) => ({
+  see() { for (let i = 0; i < 8; i++) click((700 + Math.random() * 900) * p, i * 0.05 + Math.random() * 0.02, 0.09); },
+  growl() { for (let i = 0; i < 4; i++) click(1500 * p * jit(), i * 0.11, 0.06); },   // teeth
+  atk() { click(520 * p, 0, 0.12); click(780 * p, 0.07, 0.1); },
+  hurt() { click(1150 * p, 0, 0.14); hiss(0.06, { v: 0.2, f: 3200, type: 'highpass' }); },
+  die() { let at = 0; for (let i = 0; i < 11; i++) { click((1300 - i * 85) * p * jit(), at, 0.11); at += 0.035 + i * 0.012; } },
+});
+const VOX = {
+  wolf: wolfish(1),
+  greymaw: wolfish(0.66, 1.35),
+  boar: {
+    see() { cry([170, 430, 380], 0.38, { v: 0.2, lp: 1900, trem: 23, depth: 0.7 }); },
+    growl() { for (const at of [0, 0.16]) { hiss(0.09, { v: 0.2, f: 420, type: 'bandpass', q: 3, at }); cry([74 * jit(), 58], 0.11, { v: 0.2, lp: 320, at }); } },   // snorts
+    atk() { cry([300, 700, 830, 760], 0.55, { v: 0.2, a: 0.05, lp: 2600, trem: 31, depth: 0.5 }); },
+    bite() { cry([110, 60], 0.14, { v: 0.3, lp: 400 }); hiss(0.1, { v: 0.3, f: 500 }); },
+    hurt() { cry([600, 820, 500].map((f) => f * jit()), 0.2, { v: 0.16, lp: 2600, trem: 34, depth: 0.4 }); },
+    die() { cry([780, 720, 430, 190], 0.95, { v: 0.2, lp: 2400, trem: 26, depth: 0.5 }); },
+  },
+  spider: {
+    see() { hiss(0.5, { v: 0.14, f: 3800, type: 'highpass', a: 0.12 }); for (let i = 0; i < 3; i++) click(2600, 0.3 + i * 0.05, 0.04); },
+    growl() { for (let i = 0; i < 6; i++) click(2200 + Math.random() * 900, i * 0.04, 0.04); },
+    atk() { hiss(0.2, { v: 0.2, f: 4500, type: 'highpass', a: 0.02 }); },
+    bite() { for (let i = 0; i < 3; i++) click(1800, i * 0.035, 0.08); hiss(0.12, { v: 0.14, f: 3000, type: 'highpass' }); },
+    hurt() { cry([2400, 3100, 2000], 0.12, { type: 'square', v: 0.045 }); },
+    die() { for (let i = 0; i < 7; i++) click(2800 - i * 280, i * (0.04 + i * 0.008), 0.05); },
+  },
+  toad: {
+    see() { cry([112, 94], 0.38, { type: 'square', v: 0.2, lp: 650, trem: 33 }); },
+    growl() { for (const at of [0, 0.22]) cry([100 * jit(), 88], 0.13, { type: 'square', v: 0.14, lp: 600, trem: 36, at }); },
+    atk() { cry([85, 210], 0.2, { type: 'sine', v: 0.22, a: 0.02 }); },   // gulp
+    bite() { hiss(0.14, { v: 0.3, f: 650, f2: 250 }); },
+    hurt() { cry([210, 115], 0.16, { type: 'square', v: 0.15, lp: 800, trem: 40 }); },
+    die() { cry([140, 100, 58], 0.75, { type: 'square', v: 0.18, lp: 600, trem: 18 }); },
+  },
+  wisp: {
+    see() { for (const [f, at] of [[1250, 0], [1870, 0.12], [2500, 0.26]]) cry([f, f * 1.03], 0.8, { type: 'sine', v: 0.06, a: 0.2, at, vib: 9, vd: 22 }); },
+    growl() { hiss(0.7, { v: 0.06, f: 2600, type: 'bandpass', q: 7, a: 0.3 }); cry([1500 * jit(), 1440], 0.6, { type: 'sine', v: 0.025, a: 0.25, vib: 11, vd: 30 }); },
+    atk() { cry([600, 1500], 0.4, { type: 'sine', v: 0.08, a: 0.1, vib: 14, vd: 40 }); },
+    hurt() { cry([2600, 2500], 0.25, { type: 'sine', v: 0.08, a: 0.004 }); cry([3900, 3700], 0.18, { type: 'sine', v: 0.04, a: 0.004 }); },
+    die() { cry([1800, 300], 0.9, { type: 'sine', v: 0.09, a: 0.02, vib: 12, vd: 50 }); cry([2700, 450], 0.9, { type: 'sine', v: 0.04, a: 0.02 }); },
+  },
+  gull: {
+    see() { for (const at of [0, 0.3]) cry([1500, 1950, 1300].map((f) => f * jit()), 0.26, { v: 0.11, lp: 3800, a: 0.02, at }); },
+    growl() { cry([1300 * jit(), 1650, 1200], 0.14, { v: 0.07, lp: 3500 }); },
+    atk() { cry([2150, 1900, 1100], 0.36, { v: 0.11, lp: 4200, trem: 24, depth: 0.4 }); },
+    bite() { click(1400, 0, 0.1); },
+    hurt() { cry([1900, 1200], 0.12, { v: 0.1, lp: 4000 }); },
+    die() { cry([1700, 1500, 700], 0.45, { v: 0.1, lp: 3600, trem: 20, depth: 0.5 }); },
+  },
+  crab: {
+    see() { for (const at of [0, 0.22]) { click(900, at, 0.13); click(640, at + 0.03, 0.09); } },
+    growl() { for (let i = 0; i < 3; i++) click(1000 * jit(), i * 0.07, 0.07); bubbles(2, 0.1, 0.03); },
+    atk() { hiss(0.25, { v: 0.1, f: 2400, type: 'bandpass', q: 2, a: 0.08 }); click(760, 0.2, 0.1); },
+    bite() { click(320, 0, 0.25); hiss(0.05, { v: 0.35, f: 1500 }); },
+    hurt() { hiss(0.06, { v: 0.3, f: 2800, type: 'highpass' }); click(500, 0, 0.1); },
+    die() { hiss(0.4, { v: 0.3, f: 900, f2: 200 }); for (let i = 0; i < 5; i++) click(800 - i * 90, 0.1 + i * (0.06 + i * 0.02), 0.08); },
+  },
+  bandit: man(150, 0.3, () => say(175, 0.24, VE, { rough: 0.3, slide: -0.2, v: 0.2 })),   // "hey!"
+  archer: man(190, 0.15, () => { say(215, 0.1, VE, { v: 0.16 }); say(195, 0.22, VAE, { slide: -0.15, v: 0.18, at: 0.12 }); }),   // "there!"
+  cutthroat: man(235, 0.2, () => { for (let i = 0; i < 3; i++) say(260 - i * 18, 0.07, VE, { v: 0.13, at: i * 0.11 }); hiss(0.4, { v: 0.05, f: 3500, type: 'highpass', a: 0.05 }); }),   // a thin laugh
+  poacher: man(170, 0.25, () => { cry([1750, 2350, 2300, 1700], 0.45, { type: 'sine', v: 0.09, a: 0.03 }); hiss(0.45, { v: 0.02, f: 4000, type: 'highpass', a: 0.05 }); }),   // a hunter's whistle
+  wrecker: man(120, 0.6, () => { say(128, 0.12, VO, { rough: 0.6, v: 0.2 }); say(150, 0.24, VI, { rough: 0.6, slide: -0.2, v: 0.2, at: 0.11 }); }),   // "oi!"
+  varga: man(105, 0.7, () => { say(100, 0.16, VU, { rough: 0.7, v: 0.2 }); say(135, 0.6, VA, { rough: 0.8, slide: -0.35, v: 0.24, at: 0.15 }); }),
+  ox: brute(74),
+  bosun: brute(90),
+  nettle: {
+    see() { for (let i = 0; i < 6; i++) say((470 - i * 28) * jit(), 0.09, VAE, { rough: 0.4, v: 0.15, at: i * 0.13 }); },   // a cackle
+    growl() { for (let i = 0; i < 4; i++) say(240 * jit(), 0.06, [VU, VI, VO, VE][i], { rough: 0.5, v: 0.07, at: i * 0.09 }); },   // muttering
+    atk() { say(520, 0.3, VI, { rough: 0.5, slide: 0.3, v: 0.16 }); },
+    hurt() { say(560, 0.16, VAE, { rough: 0.6, slide: -0.3, v: 0.16 }); },
+    die() { say(600, 1.0, VI, { rough: 0.7, slide: -0.7, v: 0.2 }); },
+  },
+  carrow: {
+    see() { say(310, 0.2, VA, { rough: 0.5, v: 0.2 }); say(390, 0.5, VI, { rough: 0.5, slide: 0.2, v: 0.22, at: 0.18 }); },
+    growl() { say(250 * jit(), 0.16, VO, { rough: 0.6, slide: -0.2, v: 0.1 }); },
+    atk() { say(400, 0.18, VA, { rough: 0.5, slide: -0.3, v: 0.2 }); },
+    hurt() { say(380, 0.16, VAE, { rough: 0.5, slide: -0.35, v: 0.18 }); },
+    die() { say(420, 1.1, VA, { rough: 0.7, slide: -0.65, v: 0.24 }); },
+  },
+  // the drowned: lungs full of water
+  drowned: {
+    see() { cry([112, 96, 80].map((f) => f * jit()), 1.3, { v: 0.24, a: 0.3, lp: 520, trem: 9, depth: 0.7 }); bubbles(4, 0.25); },
+    growl() { cry([82 * jit(), 70], 0.6, { v: 0.2, a: 0.15, lp: 450, trem: 14 }); bubbles(3, 0.05, 0.06); },
+    atk() { cry([90, 155, 100], 0.55, { v: 0.28, a: 0.06, lp: 850, trem: 21 }); hiss(0.5, { v: 0.12, f: 420, a: 0.08 }); bubbles(2, 0.1); },
+    bite() { hiss(0.22, { v: 0.4, f: 750, f2: 180 }); bubbles(2, 0.03, 0.1); cry([95, 60], 0.2, { v: 0.2, lp: 400, trem: 30 }); },   // wet hands, closing
+    hurt() { cry([135, 70], 0.26, { v: 0.2, lp: 600, trem: 18 }); bubbles(1); },
+    die() { cry([122, 90, 45], 1.4, { v: 0.24, a: 0.1, lp: 500, trem: 8 }); bubbles(6, 0.3); },
+  },
+  // ghouls: a dry rasp, and a shriek that breaks
+  ghoul: {
+    see() { cry([420, 890, 770, 500].map((f) => f * jit()), 0.6, { v: 0.14, a: 0.04, lp: 3200, trem: 57, depth: 0.6 }); hiss(0.55, { v: 0.1, f: 2600, type: 'bandpass', q: 1.5, a: 0.05 }); },
+    growl() { hiss(0.55, { v: 0.11, f: 950, type: 'bandpass', q: 2.5, a: 0.2 }); cry([62 * jit(), 55], 0.5, { type: 'square', v: 0.09, a: 0.1, lp: 750, trem: 17, depth: 1 }); },
+    atk() { cry([600, 960], 0.26, { v: 0.13, lp: 3500, trem: 60, depth: 0.5 }); hiss(0.24, { v: 0.12, f: 3000, type: 'bandpass', q: 1.5 }); },
+    bite() { for (let i = 0; i < 3; i++) { const at = i * 0.09; hiss(0.08, { v: 0.3, f: 1900 + Math.random() * 1400, type: 'bandpass', q: 3, at }); cry([330 * jit(), 210], 0.07, { v: 0.14, at, lp: 2200, trem: 65 }); } },
+    hurt() { cry([920, 600], 0.15, { v: 0.12, lp: 3400, trem: 50 }); },
+    die() { cry([720, 520, 200], 0.85, { v: 0.14, lp: 3000, trem: 42, depth: 0.7 }); hiss(0.8, { v: 0.08, f: 1400, type: 'bandpass', q: 2, a: 0.1 }); },
+  },
+  skeleton: bones(1),
+  bonebow: { ...bones(1.35), see() { for (let i = 0; i < 5; i++) click(1100 + Math.random() * 1100, i * 0.06, 0.08); cry([150, 230], 0.5, { v: 0.05, a: 0.2, lp: 900, at: 0.25 }); } },   // a rattle, and a dry string drawn
+  // the sworn: breath in an empty helm, and iron
+  knight: {
+    see() { hiss(1.0, { v: 0.14, f: 300, type: 'bandpass', q: 5, a: 0.4 }); for (const f of [1400, 2110]) tone(f, 0.18, { type: 'triangle', v: 0.06 * cv, at: 0.5 }); },
+    growl() { cry([72 * jit(), 64], 0.8, { type: 'sine', v: 0.2, a: 0.3 }); hiss(0.7, { v: 0.08, f: 260, type: 'bandpass', q: 5, a: 0.3 }); tone(1750 * jit(), 0.08, { type: 'triangle', v: 0.03 * cv, at: 0.4 }); },
+    atk() { say(95, 0.2, VU, { rough: 0.4, slide: -0.2, v: 0.2 }); for (const f of [1250, 1890]) tone(f, 0.12, { type: 'triangle', v: 0.05 * cv }); },
+    hurt() { for (const f of [820, 1240, 2050]) tone(f * jit(), 0.2, { type: 'triangle', v: 0.07 * cv }); },
+    die() { for (let i = 0; i < 3; i++) for (const f of [700, 1060, 1900]) tone(f * (1 - i * 0.1), 0.3, { type: 'triangle', v: 0.07 * cv, at: i * 0.22 }); cry([80, 40], 1.2, { type: 'sine', v: 0.2, a: 0.1 }); },
+  },
+  wight: {
+    see() { cry([400, 380, 150], 1.8, { type: 'sine', v: 0.14, a: 0.4, vib: 4, vd: 8 }); cry([604, 570, 224], 1.8, { type: 'sine', v: 0.08, a: 0.5 }); },
+    growl() { hiss(1.1, { v: 0.09, f: 1800, type: 'bandpass', q: 9, a: 0.5 }); cry([98, 92], 1.0, { type: 'sine', v: 0.14, a: 0.4 }); },
+    atk() { cry([150, 110], 0.6, { type: 'triangle', v: 0.2, a: 0.08 }); cry([452, 330], 0.6, { type: 'sine', v: 0.08, a: 0.1 }); },
+    hurt() { cry([520, 300], 0.3, { type: 'sine', v: 0.12, a: 0.01, vib: 20, vd: 30 }); },
+    die() {},   // the long wail is played by the story
+  },
+};
+// the court of Mourn: a steward with water in his chest, and a king whose voice is the whole room
+VOX.steward = { ...VOX.drowned, see() { VOX.drowned.see(); say(150, 0.5, VO, { rough: 0.8, slide: -0.3, v: 0.16, at: 0.35 }); }, atk() { say(190, 0.3, VAE, { rough: 0.7, slide: 0.2, v: 0.16 }); bubbles(3, 0.1); } };
+VOX.king = {
+  see() { cry([58, 52, 46], 2.2, { v: 0.3, a: 0.5, lp: 380, trem: 7, depth: 0.6 }); cry([174, 156, 138], 2.2, { type: 'sine', v: 0.08, a: 0.6 }); hiss(2, { v: 0.1, f: 240, a: 0.8 }); },
+  growl() { cry([50 * jit(), 44], 1.1, { v: 0.24, a: 0.3, lp: 320, trem: 10 }); hiss(1, { v: 0.07, f: 200, a: 0.4 }); },
+  atk() { cry([70, 120, 62], 0.6, { v: 0.32, a: 0.05, lp: 700, trem: 16 }); say(80, 0.45, VO, { rough: 0.9, slide: -0.3, v: 0.2 }); },
+  hurt() { cry([110, 60], 0.3, { v: 0.24, lp: 600, trem: 22 }); },
+  die() { cry([120, 80, 30], 3, { v: 0.32, a: 0.1, lp: 600, trem: 6 }); cry([360, 240, 90], 3, { type: 'sine', v: 0.1, a: 0.2 }); bubbles(10, 0.5); },
+};
+const voxLast = {};
+const VOX_GAP = { see: 0.9, growl: 0.45, atk: 0.12, bite: 0.25, hurt: 0.1, die: 0 };
+export function creature(kind, ev, vol = 1) {
+  if (!ac || ac.state !== 'running' || vol <= 0.02) return;
+  const fn = VOX[kind] && VOX[kind][ev];
+  if (!fn) return;
+  const k = kind + ev, now = ac.currentTime;
+  if (now - (voxLast[k] || -9) < VOX_GAP[ev] || (ev === 'growl' && now - (voxLast.growl || -9) < 0.3)) return;
+  voxLast[k] = now; if (ev === 'growl') voxLast.growl = now;
+  cv = Math.min(1, vol); fn(); cv = 1;
+}

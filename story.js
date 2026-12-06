@@ -1,699 +1,240 @@
-// Items, perks, people and their words. Dialogue works like a list of topics:
-// each topic shows up when its condition holds, plays its lines, then runs its effect.
-//   G = saved game state (G.f flags, G.inv items, G.p player)   A = engine API
+// The story's skeleton: chapters, gates, and the registries every quest file writes into.
+// Under the glacier lies the Schoenalp, the Fair Alp, buried a hundred years ago with its herdsman still on it.
+// He is called the Senn. His herd is the Belled: the frozen dead, each with a cow-bell at the throat.
+// This summer the ice began to walk downhill, and the herd with it.
+//
+//   G = saved state (G.ch chapter id, G.f flags, G.inv items, G.p player, G.q quests, G.dead, G.fac, G.rep)
+//   A = engine API (give take has journal xp learn rep join tp spawn text toast near repopulate siege end ...)
+//
+// ADDING A CHAPTER: give it an entry in CH and a place in ORDER. Nothing in the engine knows chapter names.
+// Story conditions never compare numbers: use  G.ch === 'herd'  or  since(G, 'herd').
+import { ITEMS, FACTIONS, REP_AT } from './data.js';
+import { PL } from './world.js';
 
-export const ITEMS = {
-  gold: { name: 'Gold', icon: 'gold', type: 'misc' },
-  branch: { name: 'Driftwood club', icon: 'weapon', type: 'weapon', cls: 'blunt', dmg: 6, reach: 17, wood: true, desc: 'A length of ship\'s rib. Better than fists. Barely.' },
-  club: { name: 'Hunter\'s cudgel', icon: 'weapon', type: 'weapon', cls: 'blunt', dmg: 9, reach: 18, wood: true, desc: 'Oak, iron-studded. Clubs daze what they hit, even the drowned.' },
-  knife: { name: 'Skinning knife', icon: 'weapon', type: 'weapon', cls: 'dagger', dmg: 6, reach: 13, desc: 'Fast and cheap to swing, but it staggers nothing. Strikes from behind or on a reeling foe cut deep.' },
-  stiletto: { name: 'Crow\'s stiletto', icon: 'weapon', type: 'weapon', cls: 'dagger', dmg: 11, reach: 14, desc: 'A needle for the gap in the mail. Get behind them.' },
-  spear: { name: 'Boar spear', icon: 'weapon', type: 'weapon', cls: 'spear', dmg: 11, reach: 33, desc: 'A long, narrow thrust. Aim it well. Catch a foe mid-attack and it stops them dead.' },
-  pike: { name: 'Gate guard\'s pike', icon: 'weapon', type: 'weapon', cls: 'spear', dmg: 18, reach: 36, desc: 'Ash and fen iron. Nothing reaches you first.' },
-  axe: { name: 'Woodcutter\'s axe', icon: 'weapon', type: 'weapon', cls: 'axe', dmg: 19, reach: 20, desc: 'Slow and hungry for stamina. Sweeps everything around you, breaks any guard, staggers anything.' },
-  waraxe: { name: 'Fen-iron war axe', icon: 'weapon', type: 'weapon', cls: 'axe', dmg: 29, reach: 22, desc: 'Hedda calls it the Argument. It ends them.' },
-  shortsword: { name: 'Short sword', icon: 'weapon', type: 'weapon', cls: 'sword', dmg: 14, reach: 21, desc: 'Plain village steel. Balanced: chained blows grow stronger faster than with anything else.' },
-  ironsword: { name: 'Hedda\'s iron sword', icon: 'weapon', type: 'weapon', cls: 'sword', dmg: 20, reach: 23, desc: 'Forged from fen iron. Heavy, honest, sharp.' },
-  oathblade: { name: 'The Oathblade', icon: 'weapon', type: 'weapon', cls: 'sword', dmg: 30, reach: 26, cold: true, desc: 'Sir Aldric\'s sword. Cold to the touch, forty years on.' },
-  rags: { name: 'Salt-stiff rags', icon: 'armor', type: 'armor', def: 0, look: 'rags', desc: 'All the sea left you.' },
-  leather: { name: 'Leather jerkin', icon: 'armor', type: 'armor', def: 3, look: 'leather', desc: 'Boiled leather. Turns teeth, mostly.' },
-  chain: { name: 'Guard\'s chain shirt', icon: 'armor', type: 'armor', def: 6, look: 'chain', desc: 'Mournstead mail with a red tabard.' },
-  herb: { name: 'Healing root', icon: 'herb', type: 'use', heal: 25, desc: 'Bitter. Chew it and the bleeding slows.' },
-  draught: { name: 'Mirna\'s draught', icon: 'potion', type: 'use', heal: 65, desc: 'Tastes of moss and iron. Closes wounds fast.' },
-  pelt: { name: 'Wolf pelt', icon: 'pelt', type: 'misc', desc: 'Garrick pays for these. So does respect.' },
-  moonflower: { name: 'Moonflower', icon: 'flower', type: 'quest', desc: 'Opens only at night, when the bell tolls.' },
-  crate: { name: 'Hedda\'s iron crate', icon: 'crate', type: 'quest', desc: 'Bog iron bars, stamped with the smith\'s mark.' },
-  key: { name: 'Sexton\'s key', icon: 'key', type: 'quest', desc: 'Opens the iron hatch behind the chapel.' },
-  ring: { name: 'Oath-ring of Sir Aldric', icon: 'ring', type: 'quest', desc: 'A knight\'s signet. It is never quite warm.' },
-  charm: { name: 'Halvard\'s tin charm', icon: 'ring', type: 'quest', desc: 'A fish stamped in tin, on a cord gone black with fen water.' },
-  salt: { name: 'Grave salt', icon: 'potion', type: 'quest', desc: 'Salt blessed over an open grave. The restless dead cannot stand in it.' },
-  verse1: { name: 'Sexton\'s verse (first half)', icon: 'scroll', type: 'quest', desc: '"First into the earth went the one whose grief outgrew its banks; and after, the one whose promise outlived him."' },
-  verse2: { name: 'Sexton\'s verse (second half)', icon: 'scroll', type: 'quest', desc: '"Third, the one who lies heaviest; and last, the one whose mirth no one answered. But wake them as a digger fills a grave: the last one in is the first one covered."' },
+export const ORDER = ['slide', 'herd', 'town', 'high', 'straw', 'bells', 'night', 'vogt', 'firn', 'alp', 'thaw'];
+const idx = (id) => ORDER.indexOf(id);
+export const since = (G, id) => idx(G.ch) >= idx(id);
+export const before = (G, id) => idx(G.ch) < idx(id);
+export const during = (G, a, b) => idx(G.ch) >= idx(a) && idx(G.ch) <= idx(b);
+
+// ---------------------------------------------------------------- registries
+export const NPCS = {};       // id -> { name, look, at: [tx, ty] | 'placeName', place(G), greet, topics, hail, foe(G), walk, actor }
+export const QUESTS = {};     // id -> { name, main?: true, fac?: 'ringers' }
+export const THINGS = [];     // { at, on(G), spr, label, text, use(G, A), r, flat, solid }: signs, traces, levers, things to pick up
+export const CHESTS = [];     // { id, at, loot, on(G), guard(G, A) -> false to refuse, then(G, A) }
+export const EXTRA = [];      // [kind, tx, ty, id, flag, on(G)]: creatures that are there only while a quest wants them
+export const ONKILL = {};     // id or kind -> (G, A, a)
+export const WATCH = [];      // { id, when(G, A), run(G, A), repeat? }: things that happen by themselves
+export const GATE = {};       // door id -> (G) => open?
+export const GREET = {};
+export const HLOCK = {};      // house id -> (G, A) => why the door will not open, or nothing
+export const HLOOT = {};      // house id -> what is in the chest that is not yours      // chapter id -> npc id -> lines | (G) => lines
+export const FIRES = ['fireU', 'fireL', 'fireUp', 'vfire', 'mfire', 'kfire', 'hfire', 'tfire', 'sfire', 'afire', 'kfireN', 'alpfire'];
+export const STATIONS = [['smith', 'anvil'], ['smith', 'tanvil'], ['smith', 'kanvil'], ['tanner', 'rack'], ['tanner', 'rackS'], ['alch', 'cauldron'], ['alch', 'acauldron'], ['alch', 'tcauldron']];
+
+export const quest = (id, name, o = {}) => { QUESTS[id] = { name, ...o }; };
+export const npc = (id, def) => { NPCS[id] = { topics: [], ...def }; return NPCS[id]; };
+export const say = (id, ...topics) => { NPCS[id].topics.push(...topics); };
+export const first = (id, ...topics) => { NPCS[id].topics.unshift(...topics); };
+export const greet = (ch, id, lines) => { for (const c of [].concat(ch)) (GREET[c] ||= {})[id] = lines; };
+export const thing = (o) => { THINGS.push(o); return o; };
+export const item = (id, def) => { ITEMS[id] = def; };
+// what a person sells or teaches is not talk: it opens the trade screen ([Trade] / [Learn] in a conversation)
+export const sells = (itemId, price, n = 1, cond) => ({ id: 'buy_' + itemId, shop: { item: itemId, price, n }, cond });
+export const teaches = (perk, cost, o = {}) => ({ id: 'teach_' + perk, lesson: { perk, cost, ...o }, cond: (G) => !G.p.perks[perk] && (!o.cond || o.cond(G)) });
+export const trains = (trade, gold, line) => ({ id: 'trade_' + trade, lesson: { trade, gold, line }, cond: (G) => !G.p.craft[trade] });
+// a master raises how far a trade can take you: the calling that owns the trade teaches its own, and others for a price and a reason
+export const masters = (trade, to, gold, o = {}) => ({ id: 'cap_' + trade + to, lesson: { cap: trade, to, gold, ...o }, cond: (G) => G.p.craft[trade] && (G.p.cap[trade] || 1) === to - 1 && (!o.cond || o.cond(G)) });
+export const works = (trade, label, who, line) => ({ id: 'work_' + trade, label, cond: (G) => G.p.craft[trade], end: true, say: [[who, line]], then: (G, A) => A.craft(trade) });
+
+export const rankOf = (G, f = G.fac) => { if (!f || G.fac !== f) return 0; const r = G.rep[f] || 0; return r >= REP_AT[3] ? 3 : r >= REP_AT[2] ? 2 : 1; };
+export const member = (G, f) => G.fac === f;
+export const rankName = (G) => (G.fac ? FACTIONS[G.fac].ranks[rankOf(G)] : '');
+
+const UNDEAD = ['drowned', 'ghoul', 'skeleton', 'bonebow', 'knight', 'wisp', 'bosun', 'carrow', 'king', 'marshal', 'wight'];
+export const isUndead = (kind) => UNDEAD.includes(kind);
+
+// what the dead leave: kind (or unique id) -> [[item, chance, how many]], and a purse for those who carry one
+export const LOOT = {
+  wolf: [['pelt', 0.75]], boar: [['tusk', 0.65], ['hide', 0.6]], spider: [['silk', 0.7]], toad: [['gland', 0.6]], crab: [['shell', 0.75]], wisp: [['dust', 0.85]],
+  skeleton: [['bone', 0.6]], bonebow: [['bone', 0.6], ['arrow', 0.5, 4]], knight: [['bone', 0.7, 2], ['saltiron', 0.5]], drowned: [['saltiron', 0.4], ['herb', 0.2]], ghoul: [['saltiron', 0.3]],
+  bandit: [['coal', 0.35, 2]], cutthroat: [['coal', 0.3, 2]], archer: [['arrow', 0.6, 5]], poacher: [['arrow', 0.6, 5], ['pelt', 0.4]], guardsman: [['bolt', 0.5, 4]],
+  greymaw: [['pelt', 1, 3], ['tusk', 1, 2]], ox: [['maul', 1], ['ingot', 1, 3]], bosun: [['saltiron', 1, 4], ['pick', 1]], carrow: [['gaff', 1], ['steel', 1, 2]], nettle: [['dust', 1, 3], ['gland', 1, 3], ['draught', 1, 3]],
+  marshal: [['saltiron', 1, 3], ['katzbalger', 1]], vogtB: [['steel', 1, 2]],
 };
+export const PURSE = { bandit: [5, 14], archer: [5, 14], cutthroat: [5, 16], poacher: [5, 16], guardsman: [6, 14], ghoul: [3, 10], knight: [6, 18], skeleton: [0, 6], drowned: [0, 5],
+  ox: [40, 40], bosun: [30, 30], carrow: [100, 100], nettle: [50, 50], marshal: [60, 60], vogtB: [150, 150] };
 
-export const PERKS = {
-  wolfstep: { name: 'Wolf\'s Step', desc: 'Rolling costs less stamina and carries you further.' },
-  heavy: { name: 'Heavy Hand', desc: 'A third strike ends your combo: a crushing blow.' },
-  riposte: { name: 'Riposte', desc: 'Block just before a blow lands to stagger your foe.' },
-  herblore: { name: 'Herb Lore', desc: 'Healing roots mend twice as much.' },
-  charm: { name: 'Fisher\'s Charm', desc: 'The drowned are slow to notice you.' },
-  oath: { name: 'Aldric\'s Blessing', desc: 'The dead knight\'s thanks. You are harder to kill.' },
-};
+// ---------------------------------------------------------------- the chapters
+//   title/lines: the card       hour: time of day it opens at      rain: chance of bad weather each day
+//   snow: how far down the valley the frost has come (a tile row; bigger is further)
+//   fog: thicker or thinner air      scale: [health, damage] of everything that walks
+//   day: night things walk by day    dusk: the sky never clears     quiet: no bell tolls
+//   spawns: [kind, tx, ty, id?, 'night'?] on top of the world's own     more(G): further spawns that depend on what you did
+//   absent(G, kind, id): what is missing     next(G): the chapter that follows, once its time has come
+//   goal(G): one line for the top of the screen     where(G): a place for the map to point at
+//   enter(G, A): what happens as it opens
+const herdNight = (pts) => pts.map(([x, y, k]) => [k || 'drowned', x, y, null, 'night']);
+const herdDay = (pts) => pts.map(([x, y, k]) => [k || 'drowned', x, y]);
+const ALP_HERD = [[40, 48], [44, 44], [37, 42], [47, 49], [52, 40], [55, 33]];
+const VALLEY_HERD = [[26, 62], [34, 62], [22, 70], [54, 72], [56, 78], [24, 84], [52, 86], [62, 76], [20, 58]];
+const ROAD_HERD = [[72, 78], [86, 80], [98, 86], [110, 90], [116, 84], [100, 96], [128, 96], [64, 92]];
+const WOOD_HERD = [[70, 60], [82, 56], [94, 68], [104, 74], [88, 88], [112, 66], [76, 72], [100, 52]];
+const LAKE_HERD = [[78, 118], [108, 118], [118, 124], [72, 126], [124, 112]];
+const FARM_HERD = [[160, 130], [166, 126], [172, 134], [154, 124], [180, 128], [176, 136], [148, 132]];
+const HIGH_HERD = [[66, 36], [80, 38], [92, 40], [116, 40], [140, 46], [156, 52], [30, 38], [74, 30]];
+const TOWN_HERD = [[146, 100], [152, 101], [158, 100], [166, 102], [174, 100], [180, 104], [150, 108], [162, 110], [172, 108], [156, 96], [170, 96], [178, 112], [148, 112], [164, 106]];
+const FIRN_HERD = [[96, 26], [104, 24], [112, 26], [100, 18], [110, 16], [92, 20], [118, 20], [104, 30], [98, 32], [110, 32]];
 
-export const QUESTS = {
-  gate: 'A Nobody at the Gate',
-  bell: 'The Bell of Saint Ysolde',
-  mourners: 'The Four Mourners',
-  crate: 'Hedda\'s Iron',
-  flowers: 'Moonflowers for Mirna',
-  brother: 'The Brother at the Gate',
-};
-
-export const STATUE_TEXT = {
-  maiden: 'A woman of stone, her face buried in her hands. Moss runs from her fingers like tears. The plaque reads: "SHE WEPT UNTIL THE RIVER ROSE."',
-  knight: 'A knight asleep on his feet, leaning on his shield. The plaque reads: "HE KEPT HIS WORD, AND SLEEPS."',
-  king: 'A crowned figure clutching a coffer to its chest. The plaque reads: "GOLD WEIGHS MORE THAN GRIEF."',
-  fool: 'A jester with his mouth wide open, the bells long broken from his cap. The plaque reads: "HE LAUGHED LAST, AND ALONE."',
-};
-export const BRAZIER_ORDER = ['fool', 'king', 'knight', 'maiden'];
-
-const knowsRing = (G) => G.f.wightSpoke || G.f.readTomb || G.f.vargaHint;
-const teach = (perk, cost, who, yes, no) => ({
-  id: 'teach_' + perk, label: `Teach me. (${PERKS[perk].name}, ${cost} learning points)`,
-  cond: (G) => !G.p.perks[perk],
-  say: (G) => (G.p.lp >= cost ? [[who, yes]] : [[who, no]]),
-  then: (G, A) => { if (G.p.lp >= cost) A.learn(perk, cost); },
-});
-const sell = (item, price, who) => ({
-  id: 'buy_' + item, label: `Buy: ${ITEMS[item].name} (${price} gold)`,
-  cond: (G) => ITEMS[item].type === 'use' || !G.inv[item],
-  say: (G) => (G.inv.gold >= price ? [[who, 'Done. Don\'t make me regret it.']] : [[who, 'Come back when your purse is heavier.']]),
-  then: (G, A) => { if (G.inv.gold >= price) { A.take('gold', price); A.give(item); } },
-});
-
-export const NPCS = {
-  // ------------------------------------------------------------ the hunter on the shore
-  garrick: {
-    name: 'Garrick', look: 'garrick', at: 'garrick',
-    greet: [['Garrick', 'Easy. Another one the sea spat out? You are the third this month. The first still breathing.']],
-    topics: [
-      { id: 'where', label: 'Where am I?', once: true,
-        say: [['Garrick', 'The Grey Coast. East along the road lies Mournstead, the last village before the fen. They will not let you in, mind. A nobody is one more mouth to feed.']],
-        then: (G, A) => A.journal('gate', 'I washed ashore on the Grey Coast. The village of Mournstead lies east along the road, but they do not open the gate for strangers.') },
-      { id: 'weapon', label: 'I have nothing. Not even a blade.', once: true,
-        say: [['Garrick', 'Hm. Take the cudgel. Strike - and ask for the next blow only as the first one lands. There is a beat to it. Flail like a drowning man and you will stand there open.'],
-          ['Garrick', 'Keep the beat and every blow lands harder than the last. And when a wolf crouches, roll.'],
-          ['Garrick', 'Chew healing root when you bleed. It grows wild out here. And rest at a fire when you find one. The dark is not empty any more.']],
-        then: (G, A) => { A.give('club'); A.equip('club'); A.give('herb', 2); } },
-      { id: 'gatehow', label: 'How do I get into the village?', once: true, cond: (G) => !G.f.entered,
-        say: [['Garrick', 'Brann at the gate respects two things: coin, and proof you can fight. Bring him wolf pelts. The wood north of the road is thick with wolves.'],
-          ['me', 'And if I have neither?'],
-          ['Garrick', 'Smugglers say the palisade rots where it meets the fen, on the south side. Behind a thicket. You did not hear it from me.']],
-        then: (G, A) => A.journal('gate', 'Garrick knows three ways in: pay the guard Brann, bring him wolf pelts as proof I can fight - or find the rotten gap in the palisade on the fen side, to the south.') },
-      { id: 'bell', label: 'What is that bell?', once: true,
-        say: [['Garrick', 'Saint Ysolde\'s chapel, out in the fen. No hand has pulled that rope in forty years. It tolls anyway, at night.'],
-          ['Garrick', 'Since it started, the drowned do not stay down. Keep out of the fen after dark unless you want to join them.']] },
-      { id: 'pelts', label: 'I have wolf pelts to sell. (8 gold each)', cond: (G) => G.inv.pelt > 0,
-        say: (G) => [['Garrick', `${G.inv.pelt} pelt${G.inv.pelt > 1 ? 's' : ''}. Good skinning, for a castaway. Here.`]],
-        then: (G, A) => { const n = G.inv.pelt; A.take('pelt', n); A.give('gold', n * 8); } },
-      { id: 'arms', label: 'What should I fight with?', once: true,
-        say: [['Garrick', 'Depends what is trying to eat you. A knife is quick, but it only bites deep in the back. A spear keeps teeth at arm\'s length - set it against a charge and the charge ends.'],
-          ['Garrick', 'An axe goes through a raised guard like kindling, if you live through the backswing. A club for the drowned: they do not feel a cut, but they feel that. A sword does a little of everything.'],
-          ['Garrick', 'The crows and the bone-men parry what comes at their front. Get round them, wait until they have swung, or break the guard.']] },
-      sell('knife', 15, 'Garrick'), sell('spear', 40, 'Garrick'),
-      teach('wolfstep', 2, 'Garrick', 'Low, loose, and never where the teeth are. Again. Again. ...Good. You will live longer.', 'You have not seen enough to learn it. Come back when you have more fights behind you.'),
-    ],
+export const CH = {
+  slide: {
+    title: 'THE AVALANCHE', snow: 30, scale: [1, 1], spawns: [],
+    lines: () => ['THE PASS CAME DOWN ON THE PACK TRAIN IN ONE WHITE BREATH.', 'YOU DUG YOURSELF OUT WITH YOUR HANDS. NO MULE. NO LOAD.', 'NO NAME THAT YOU CAN FIND WHEN YOU REACH FOR IT.', '', 'BELOW YOU, IN THE VALLEY, CHIMNEY SMOKE. ABOVE YOU, THE ICE.'],
+    goal: (G) => (!G.f.entered ? 'GET INTO RUESTELI' : !G.q.alp ? 'SPEAK TO THE AMMANN' : !G.f.sawHut ? 'FIND THE HERDSMEN ON THE LOWER ALP' : !G.inv.herdbell && !G.f.bellBrought ? 'TAKE THE BELL FROM THE POST' : 'BRING THE BELL TO THE AMMANN'),
+    where: (G) => (!G.f.entered ? PL.wendel : !G.q.alp ? PL.aloys : !G.inv.herdbell ? PL.lowbell : PL.aloys),
+    next: (G) => (G.f.bellBrought ? 'herd' : null),
   },
-
-  // ------------------------------------------------------------ the gate
-  brann: {
-    name: 'Brann', look: 'brann', at: 'brann',
-    greet: [['Brann', 'Halt. Mournstead takes no strays. State your business, or walk back into the sea.']],
-    topics: [
-      { id: 'in', label: 'I need shelter. Let me in.', once: true, cond: (G) => !G.f.entered,
-        say: [['Brann', 'Everyone needs shelter. Winter needs it too, and it is not getting in either.'],
-          ['Brann', 'Prove you are worth the stew: three wolf pelts. Or twenty-five gold, for the gate tax I just invented.']],
-        then: (G, A) => { G.f.gateAsked = 1; A.journal('gate', 'Brann, the gate guard, wants three wolf pelts or 25 gold before he opens the gate.'); } },
-      { id: 'pelts', label: 'Three wolf pelts. Still warm.', cond: (G) => G.f.gateAsked && !G.f.entered && G.inv.pelt >= 3,
-        say: [['Brann', 'Hm. Clean kills. You will do. Welcome to Mournstead - cause trouble and I will feed you to the fen myself.']],
-        then: (G, A) => { A.take('pelt', 3); G.f.entered = 'pelts'; A.journal('gate', 'I proved myself with three wolf pelts. The gate of Mournstead is open to me.', 'done'); A.xp(60); } },
-      { id: 'bribe', label: 'Twenty-five gold. For your tax.', cond: (G) => G.f.gateAsked && !G.f.entered && G.inv.gold >= 25,
-        say: [['Brann', 'A pleasure doing business with the nameless. In you go. Keep your hands where honest folk can see them.']],
-        then: (G, A) => { A.take('gold', 25); G.f.entered = 'bribe'; A.journal('gate', 'I paid Brann\'s "gate tax". The gate of Mournstead is open to me.', 'done'); A.xp(30); } },
-      { id: 'sneak', label: 'I found my own way in.', once: true, cond: (G) => G.f.entered === 'sneak',
-        say: [['Brann', 'The fen side. Hah! Three years I have told Osric that wall is rotten.'],
-          ['Brann', 'Fine. You are in, and I never saw you. Anyone that stubborn can stay.']] },
-      { id: 'wrong', label: 'What is wrong with this place?', once: true,
-        say: [['Brann', 'The bell. Every night the chapel bell tolls out in the fen, and every night the dead get up and walk to it.'],
-          ['Brann', 'Elder Osric offers silver to whoever silences it. Three have tried. None came back worth burying.']] },
-      { id: 'elder', label: 'Mournstead needs a new elder.', once: true, cond: (G) => G.f.ending === 'exposed',
-        say: [['Brann', 'So it was true. Forty years behind a wall bought with grave gold.'],
-          ['Brann', 'Osric left before dawn. They have asked me to sit in his chair. I would rather stand at the gate, but someone must.'],
-          ['Brann', 'Take this mail. You have a place by our fire for as long as you want it, nameless one.']],
-        then: (G, A) => { A.give('chain'); A.xp(100); } },
-      { ...teach('riposte', 3, 'Brann', 'Wait for the blow. Not before - AS it falls. Catch it, turn it, and he is open like a door. Good!', 'You are too green. Get some scars first.'), cond: (G) => G.f.entered && !G.p.perks.riposte },
-    ],
+  herd: {
+    title: 'THE HERD COMES DOWN', hour: 5, rain: 0.4, snow: 46, fog: 0.05, scale: [1.15, 1.08],
+    lines: () => ['THAT NIGHT THE BELL RANG ON THE AMMANN\'S TABLE WITH NOBODY NEAR IT,', 'AND FROM THE HIGH PASTURE, ONE BY ONE, OTHER BELLS ANSWERED.', 'BY MORNING THERE WAS FROST ON THE HAY. IT IS THE MIDDLE OF SUMMER.', '', 'THE AMMANN WANTS WORD CARRIED TO KALTBRUCK.', 'KALTBRUCK DOES NOT OPEN ITS GATE TO NOBODIES.'],
+    spawns: [...herdNight(ALP_HERD), ...herdNight(VALLEY_HERD.slice(0, 5)), ['drowned', 44, 46], ['drowned', 39, 49], ['wolf', 56, 70], ['wolf', 58, 72], ['wolf', 60, 80]],
+    goal: (G) => (!G.q.pass ? 'SPEAK TO THE AMMANN' : !G.f.triedGate && !G.f.pass ? 'TAKE THE VALLEY ROAD EAST TO KALTBRUCK' : !G.f.pass ? 'EARN A PASS: THE ABBEY, THE SUST OR THE MINE' : 'ENTER KALTBRUCK'),
+    where: (G) => (!G.q.pass ? PL.aloys : PL.tgate),
+    next: (G) => (G.f.inTown ? 'town' : null),
   },
-
-  // ------------------------------------------------------------ the elder
-  osric: {
-    name: 'Elder Osric', look: 'osric', at: 'osric',
-    greet: [['Elder Osric', 'So Brann let you through - or failed to stop you. I am Osric, elder of Mournstead. You have the look of someone who needs work. Good. We have a dead man\'s worth of it.']],
-    topics: [
-      { id: 'work', label: 'What work?', once: true,
-        say: [['Elder Osric', 'At night the bell of Saint Ysolde tolls, and the dead of the fen rise to it. Something beneath that chapel is awake.'],
-          ['Elder Osric', 'Go down into the crypt and end it. One hundred and fifty gold when the bell is silent.'],
-          ['me', 'How do I get into the crypt?'],
-          ['Elder Osric', 'The old sexton sealed it with his riddle of the four Mourners. He is dead. His man Tobin drinks by our fire; he may remember. The herb-witch Mirna knows the old verses too - north-east, in the Wolfwood.']],
-        then: (G, A) => A.journal('bell', 'Elder Osric will pay 150 gold if I silence the chapel bell in the fen, south-east of Mournstead. The crypt beneath it is sealed by a riddle. Tobin (by the village fire) and the witch Mirna (north-east, in the Wolfwood) may know more.') },
-      { id: 'finering', label: 'That is a fine ring you wear.', once: true, cond: (G) => G.q.bell && !knowsRing(G),
-        say: [['Elder Osric', 'A family piece. (He folds his hands.) Was there something else?']] },
-      { id: 'ring', label: 'Sir Aldric wants his ring back.', once: true, cond: (G) => knowsRing(G) && !G.inv.ring && !G.f.wight,
-        say: [['Elder Osric', '...Lower your voice.'], ['Elder Osric', 'I do not know what you think you know. That ring has been in my family for-'], ['me', 'For forty years. Since his tomb was opened.']],
-        then: (G) => { G.f.confronted = 1; } },
-      { id: 'evidence', label: 'Tobin saw you come back from the grave with a spade.', cond: (G) => G.f.confronted && G.f.tobinSaw && !G.inv.ring && !G.f.wight,
-        say: [['Elder Osric', '...'], ['Elder Osric', 'We were starving. One ring from a dead man, and Mournstead had a wall. Forty winters that wall has held.'],
-          ['Elder Osric', 'Take it. Put it back on his cold hand. And I beg you - say nothing.']],
-        then: (G, A) => { A.give('ring'); G.f.ringHow = 'evidence'; A.journal('bell', 'Faced with Tobin\'s account, Osric gave up the oath-ring. I could return it to Sir Aldric in the crypt.'); A.xp(60); } },
-      { id: 'threat', label: '[Strength 8] Give me the ring, old man, or I take the hand with it.', cond: (G) => G.f.confronted && G.p.str >= 8 && !G.inv.ring && !G.f.wight,
-        say: [['Elder Osric', 'You would not- (He looks at your hands. He believes you.)'], ['Elder Osric', 'Take it, then, and may it weigh on you as it has on me.']],
-        then: (G, A) => { A.give('ring'); G.f.ringHow = 'threat'; A.journal('bell', 'I frightened Osric into giving me the oath-ring. I could return it to Sir Aldric in the crypt.'); A.xp(40); } },
-      { id: 'price', label: 'Name your price for it.', once: true, cond: (G) => G.f.confronted && !G.inv.ring && !G.f.wight,
-        say: [['Elder Osric', 'So that is what you are. Good; I understand merchants. One hundred gold. It is worth ten times that.']],
-        then: (G) => { G.f.ringPrice = 1; } },
-      { id: 'buyring', label: 'One hundred gold for the ring.', cond: (G) => G.f.ringPrice && G.inv.gold >= 100 && !G.inv.ring && !G.f.wight,
-        say: [['Elder Osric', 'Then it is yours, and the dead man is your trouble now.']],
-        then: (G, A) => { A.take('gold', 100); A.give('ring'); G.f.ringHow = 'bought'; A.journal('bell', 'I bought the oath-ring from Osric. I could return it to Sir Aldric in the crypt.'); } },
-      { id: 'slain', label: 'The thing in the crypt is destroyed.', cond: (G) => G.f.wight === 'slain' && !G.f.bellDone,
-        say: [['Elder Osric', '(He turns the ring on his finger, round and round.)'], ['Elder Osric', 'Then it is over. It is over. Here - one hundred and fifty, as promised. Mournstead thanks you.']],
-        then: (G, A) => { A.give('gold', 150); G.f.bellDone = 1; G.f.ending = 'slain'; A.journal('bell', 'I destroyed Sir Aldric and Osric paid me. The bell is silent. But the elder never stopped turning that ring on his finger...', 'done'); A.xp(150); A.end(); } },
-      { id: 'rest', label: 'Sir Aldric rests. With his ring.', cond: (G) => G.f.wight === 'rest' && !G.f.bellDone,
-        say: [['Elder Osric', 'Then... the bell is silent. And you know what I did.'], ['Elder Osric', 'What will you do with it?']],
-        then: (G) => { G.f.judge = 1; } },
-      { id: 'silence', label: 'Your secret stays in the fen. (Take 80 gold.)', cond: (G) => G.f.judge && !G.f.bellDone,
-        say: [['Elder Osric', 'Thank you. Thank you. I will spend what years I have left deserving it.']],
-        then: (G, A) => { A.give('gold', 80); G.f.bellDone = 1; G.f.ending = 'silence'; A.journal('bell', 'Sir Aldric rests, and I kept Osric\'s secret. The bell of Saint Ysolde is silent.', 'done'); A.xp(150); A.end(); } },
-      { id: 'expose', label: 'Mournstead will hear of it.', cond: (G) => G.f.judge && !G.f.bellDone,
-        say: [['Elder Osric', '(He says nothing. He only nods, slowly, like a man setting down something heavy.)'], ['', 'By morning, the elder\'s chair will be empty. You should speak with Brann.']],
-        then: (G, A) => { G.f.bellDone = 1; G.f.ending = 'exposed'; A.journal('bell', 'Sir Aldric rests, and the village knows what Osric did. The bell of Saint Ysolde is silent. I should speak with Brann.', 'done'); A.xp(150); A.end(); } },
-    ],
+  town: {
+    title: 'KALTBRUCK', hour: 10, rain: 0.4, snow: 52, fog: 0.05, scale: [1.3, 1.15],
+    lines: () => ['A TOWN OF STONE ON A COLD RIVER, FAT ON SILVER AND SALT.', 'IT HAS HEARD ABOUT THE FROST. IT HAS DECIDED THE FROST IS A PEASANT MATTER.', 'THE VOGT SITS IN THE HOCHSTADT, BEHIND A SECOND WALL,', 'AND RECEIVES ONLY SWORN GUILDSMEN AND THEIR BETTERS.', '', 'THREE CALLINGS WOULD HAVE YOU. YOU MAY SWEAR TO ONE.'],
+    spawns: [...herdNight(ALP_HERD), ...herdNight(VALLEY_HERD), ...herdNight(ROAD_HERD.slice(0, 4)), ...herdDay(ALP_HERD.slice(0, 3)), ['ghoul', 50, 42, null, 'night'], ['wolf', 56, 70], ['wolf', 58, 72], ['wolf', 96, 80], ['wolf', 98, 82],
+      ['cutthroat', 112, 92, 'road1'], ['poacher', 114, 93, 'road2']],
+    goal: (G) => (!G.fac ? 'SWEAR TO A CALLING: RINGERS, KNAPPEN OR SAUMER' : !G.f.writ ? 'EARN YOUR CALLING\'S WRIT' : 'SHOW THE WRIT AT THE HOCHSTADT GATE'),
+    where: (G) => (!G.fac ? PL.square : !G.f.writ ? PL[{ ringers: 'ida', knappen: 'hartmann', saumer: 'madlen' }[G.fac]] : PL.hgate),
+    next: (G) => (G.f.inHoch ? 'high' : null),
   },
-
-  // ------------------------------------------------------------ the smith
-  hedda: {
-    name: 'Hedda', look: 'hedda', at: 'hedda',
-    greet: [['Hedda', 'If you are buying, buy. If you are begging, the fire is that way.']],
-    topics: [
-      { id: 'trouble', label: 'You look troubled.', once: true,
-        say: [['Hedda', 'Varga\'s crows took my iron. A whole crate, on the north road. No iron, no blades - and with the dead walking, we need blades.'],
-          ['Hedda', 'Their roost is north, deep in the Wolfwood. Bring my crate back and I will forge you a sword worth carrying.']],
-        then: (G, A) => A.journal('crate', 'Bandits - "Varga\'s crows" - stole the smith Hedda\'s iron. Their camp lies north in the Wolfwood, up the trail from the crossroads west of the village. Hedda will forge me a sword if I bring the crate back.') },
-      { id: 'crate', label: 'Your iron. Every bar.', cond: (G) => G.inv.crate > 0,
-        say: [['Hedda', 'Well. I will be damned. I thought the crows would be picking your bones.'], ['Hedda', 'Here - I made it while I waited, hoping to be wrong about you. Fen iron. It will not fail you.']],
-        then: (G, A) => { A.take('crate'); A.give('ironsword'); A.equip('ironsword'); A.journal('crate', 'I returned the iron. Hedda gave me a sword of fen iron.', 'done'); A.xp(100); } },
-      sell('shortsword', 60, 'Hedda'), sell('axe', 55, 'Hedda'), sell('pike', 120, 'Hedda'), sell('waraxe', 150, 'Hedda'), sell('leather', 70, 'Hedda'), sell('chain', 180, 'Hedda'),
-      teach('heavy', 3, 'Hedda', 'Swinging is nothing. Any child swings. Put your back foot into the third blow, like a hammer on the anvil. There. Feel that?', 'You have the arms of a clerk. Earn some strength first.'),
-    ],
+  high: {
+    title: 'THE HOCHSTADT', hour: 11, rain: 0.5, snow: 60, fog: 0.07, scale: [1.45, 1.2],
+    lines: () => ['SWEPT STONE. TALL HOUSES. A FOUNTAIN NOBODY DRINKS FROM.', 'UP HERE THEY BURN CEDAR, AND WEAR SILVER THAT NEVER WARMS ON THE SKIN.', '', 'THE VOGT WILL SEE YOU NOW.'],
+    spawns: [...herdNight(VALLEY_HERD), ...herdNight(ROAD_HERD), ...herdNight(WOOD_HERD.slice(0, 4)), ...herdDay(ALP_HERD), ...herdDay(HIGH_HERD.slice(0, 5)), ['ghoul', 50, 42], ['ghoul', 62, 38], ['wolf', 50, 76], ['wolf', 52, 78], ['wolf', 54, 74], ['wolf', 96, 80], ['wolf', 98, 82],
+      ['drowned', 232, 28, 'm1'], ['drowned', 240, 30, 'm2'], ['crab', 236, 22, 'm3'], ['drowned', 220, 18, 'm4'], ['drowned', 224, 22, 'm5'], ['ghoul', 218, 14, 'm6'], ['crab', 226, 20, 'm7'],
+      ['ghoul', 248, 14, 'm8'], ['drowned', 252, 20, 'm9'], ['skeleton', 250, 12, 'm10'], ['drowned', 236, 15, 'm11'], ['bosun', 236, 8, 'overseer'], ['drowned', 232, 6, 'm12'], ['drowned', 240, 6, 'm13']],
+    goal: (G) => (!G.q.silver ? 'SEEK AUDIENCE IN THE VOGT\'S HALL' : !G.f.mine ? 'GO DOWN INTO THE SILVER MINE' : 'CLIMB OUT OF THE MINE'),
+    where: (G) => (!G.q.silver ? PL.vogt : PL.mouth),
+    next: (G) => (G.f.mine ? 'straw' : null),
   },
-
-  // ------------------------------------------------------------ the gravedigger
-  tobin: {
-    name: 'Tobin', look: 'tobin', at: 'tobin',
-    greet: [['Tobin', '*hic* Do not mind me. I only dig the holes. Dug. Nobody wants holes dug where the dug-up walk about.']],
-    topics: [
-      { id: 'sexton', label: 'You worked for the sexton?', once: true,
-        say: [['Tobin', 'Old Wyll. Aye. He sealed the crypt with the Mourners when the first one climbed out. Four statues, four braziers.'],
-          ['Tobin', 'Light them in the right order and the door opens. Light them wrong and... well. Bring a weapon.']],
-        then: (G, A) => { G.f.riddle = 1; A.journal('mourners', 'The crypt door at the chapel is sealed by four statues - the Mourners - each with a brazier. They must be lit in the right order. A wrong order wakes something.'); } },
-      { id: 'order', label: 'What is the right order?', once: true, cond: (G) => G.f.riddle,
-        say: [['Tobin', 'Wyll had a verse for it. I have half of it in my head and half in a cup. Buy me an ale - ten gold - and we shall see which half comes out.']],
-        then: (G) => { G.f.aleAsked = 1; } },
-      { id: 'ale', label: 'Buy Tobin an ale. (10 gold)', cond: (G) => G.f.aleAsked && !G.inv.verse1 && G.inv.gold >= 10,
-        say: [['Tobin', 'Bless you. It is about how the four were buried. "First into the earth went the one whose grief outgrew its banks; and after, the one whose promise outlived him."'],
-          ['Tobin', 'That is all I have. No names in it; Wyll never made a thing easy. He gave the rest to the witch Mirna, years back, for a poultice.']],
-        then: (G, A) => { A.take('gold', 10); A.give('verse1'); A.journal('mourners', 'Tobin gave me the first half of the sexton\'s verse (it is in my pack). It tells who was buried first and second, but names no one. The witch Mirna has the second half. The plaques on the statues may tell me who is who.'); } },
-      { id: 'other', label: 'Is there no other way into the crypt?', once: true, cond: (G) => G.f.riddle,
-        say: [['Tobin', 'Wyll kept a key to the sexton\'s hatch, round the back of the chapel. But Varga\'s crows robbed his body on the north road.'],
-          ['Tobin', 'And... *hic* ...at the midnight toll the door opens by itself. I have seen it. They walk out. I would not stand in front of it.']],
-        then: (G, A) => { G.f.knowKey = 1; A.journal('mourners', 'Other ways into the crypt: the sexton\'s key opens a hatch behind the chapel - the bandit chief Varga has it. And at midnight the crypt door opens by itself, when the dead walk out.'); } },
-      { id: 'halvard', label: 'Did you know Halvard, Jorun\'s brother?', once: true, cond: (G) => G.q.brother && !G.f.halvard,
-        say: [['Tobin', 'Knew him? I dug their mother\'s grave. Cut the stone myself, the way she asked it. *hic* Thirsty work, remembering stones.']],
-        then: (G) => { G.f.stoneAsked = 1; } },
-      { id: 'stone', label: 'Another ale, then. What did the stone say? (10 gold)', once: true, cond: (G) => G.f.stoneAsked && !G.f.halvard && G.inv.gold >= 10,
-        say: [['Tobin', 'Bless you twice. "Here lies Aud, mother of Jorun and of her little..." and there the ale has washed it out of me.'],
-          ['Tobin', 'Four letters. That I know, for I charged her by the letter. And the first was an R, like rot. Some fen thing. She never once called the boy Halvard.']],
-        then: (G, A) => { A.take('gold', 10); G.f.knowName = 1; A.journal('brother', 'Tobin cut the mother\'s gravestone but remembers only this of her name for Halvard: four letters, the first an R, "some fen thing".'); } },
-      { id: 'who', label: 'Who else went to the chapel, back then?', once: true, cond: (G) => knowsRing(G),
-        say: [['Tobin', '...You did not hear it from me.'],
-          ['Tobin', 'The night Sir Aldric\'s tomb was broken, I saw Osric come back across the planks. Spade on his shoulder, face like tallow. Next spring Mournstead had coin for a palisade.']],
-        then: (G, A) => { G.f.tobinSaw = 1; A.journal('bell', 'Tobin saw Elder Osric return from the chapel with a spade the night Sir Aldric\'s tomb was robbed. Osric wears the dead knight\'s ring.'); } },
-    ],
+  straw: {
+    title: 'STRAW AND RAGS', hour: 16, rain: 0.6, snow: 74, fog: 0.09, scale: [1.6, 1.25],
+    lines: (G) => ['THE THING IN THE MINE KNEW YOU. IT CALLED YOU HOME.', 'IT IS SNOWING IN THE BANNWALD, IN AUGUST.', G.f.wallMended ? 'RUESTELI WAS TRIED IN THE NIGHT, AND ITS WALL HELD.' : 'RUESTELI WAS TRIED IN THE NIGHT. THE WALL DID NOT HOLD EVERYWHERE.',
+      '', 'THE HERDSMEN ON THE ALP KEPT THREE BUNKS, AND THERE WERE ONLY TWO OF THEM.', 'THE DRIFT ON THE UPPER PATH HAS BLOWN CLEAR.'],
+    spawns: [...herdNight(VALLEY_HERD), ...herdNight(ROAD_HERD), ...herdNight(WOOD_HERD), ...herdNight(LAKE_HERD.slice(0, 2)), ...herdDay(ALP_HERD), ...herdDay(HIGH_HERD), ['ghoul', 50, 42], ['ghoul', 62, 38], ['ghoul', 52, 34], ['knight', 54, 31, 'upguard'],
+      ['wolf', 50, 76], ['wolf', 52, 78], ['wolf', 54, 74], ['wolf', 22, 78], ['wolf', 24, 80], ['bonebow', 60, 34], ['ghoul', 34, 64, null, 'night'], ['ghoul', 50, 68, null, 'night']],
+    goal: (G) => (!G.f.strawKnown ? 'CLIMB TO THE UPPER ALP HUT' : 'GO BACK DOWN'),
+    where: (G) => (!G.f.strawKnown ? PL.uphut : PL.aloys),
+    next: (G) => (G.f.strawKnown && G.f.leftAlp ? 'bells' : null),
   },
-
-  // ------------------------------------------------------------ the witch
-  mirna: {
-    name: 'Mirna', look: 'mirna', at: 'mirna',
-    greet: [['Mirna', 'The crows said someone new had washed up. Come closer. I do not bite. The things in my garden do.']],
-    topics: [
-      { id: 'who', label: 'Who are you?', once: true,
-        say: [['Mirna', 'Mirna. I sell what grows, and I remember what others bury.']] },
-      { id: 'bell', label: 'What do you know about the bell?', once: true,
-        say: [['Mirna', 'Bells do not ring themselves, and the dead do not rise for nothing. Something was taken from that crypt.'],
-          ['Mirna', 'Give it back and the fen will sleep. Or kill what guards the tomb - men do love the simple way.']],
-        then: (G, A) => { if (G.q.bell) A.journal('bell', 'Mirna says the dead rise because something was taken from the crypt. Returning it might end the haunting without a fight.'); } },
-      { id: 'verse', label: 'Do you know the sexton\'s verse?', once: true, cond: (G) => G.f.riddle && !G.inv.verse2,
-        say: [['Mirna', 'Half of it. But I do nothing for nothing. Bring me three moonflowers from the fen.'],
-          ['Mirna', 'They open only at night, when the bell tolls - you will see them glow. Mind the drowned. They like the same pools.']],
-        then: (G, A) => { G.f.flowersAsked = 1; A.journal('flowers', 'Mirna will trade her half of the verse for three moonflowers. They grow in the fen pools and open only at night.'); } },
-      { id: 'flowers', label: 'Three moonflowers.', cond: (G) => G.f.flowersAsked && !G.inv.verse2 && G.inv.moonflower >= 3,
-        say: [['Mirna', 'Still wet. Good. Wyll\'s second half: "Third, the one who lies heaviest; and last, the one whose mirth no one answered."'],
-          ['Mirna', '"But wake them as a digger fills a grave: the last one in is the first one covered."'],
-          ['Mirna', 'Mind that ending. Wyll dug graves long before he rang bells. And take these - you look like someone who bleeds often.']],
-        then: (G, A) => { A.take('moonflower', 3); A.give('verse2'); A.give('draught', 2); A.journal('flowers', 'Mirna gave me the second half of the verse, and two draughts.', 'done'); A.journal('mourners', 'I have the second half of the sexton\'s verse from Mirna.'); A.xp(80); } },
-      { id: 'halvard', label: 'Can one of the drowned be given rest?', once: true, cond: (G) => G.q.brother && !G.f.halvard,
-        say: [['Mirna', 'Jorun\'s brother. I wondered who would come asking. There are two ways that are not a blade.'],
-          ['Mirna', 'The gentle one: call him by the name only his mother used. Aud brought both her boys to me with the croup. I remember what she called the elder, but I do not hand out the names of the dead. I will give you what she said of him.'],
-          ['Mirna', '"He stands in water and never drinks. He bows to every wind and never breaks. He is hollow, yet he holds a tune - but only once he is cut."'],
-          ['Mirna', 'The other way is grave salt. It will put him down, but he will not thank you, and he will not know himself. Twenty gold. Choose the wrong name, and he will choose the blade for you.']],
-        then: (G, A) => { G.f.saltOffer = 1; A.journal('brother', 'Mirna knows two ways besides the sword. Call Halvard by his mother\'s name for him - her riddle: "He stands in water and never drinks. He bows to every wind and never breaks. He is hollow, yet he holds a tune - but only once he is cut." Or buy grave salt from her, which lays him down without a word.'); } },
-      { ...sell('salt', 20, 'Mirna'), cond: (G) => G.f.saltOffer && !G.inv.salt && !G.f.halvard },
-      sell('draught', 15, 'Mirna'),
-      teach('herblore', 2, 'Mirna', 'Do not swallow it whole like a goat. Chew, hold it under the tongue, then swallow. There - twice the good from every root.', 'You would not know a root from a rat tail yet. Live a little longer first.'),
-    ],
+  bells: {
+    title: 'THREE KEYS', hour: 9, rain: 0.7, snow: 92, fog: 0.1, scale: [1.75, 1.3],
+    lines: () => ['YOU CAME DOWN THE MOUNTAIN KNOWING WHAT YOU ARE.', 'THE VALLEY IS WHITE TO THE VILLAGE WALL. THE FARMS BELOW THE TOWN STAND EMPTY.', '',
+      'THE ICE HAS A DOOR. IT WANTS A BELL TO WAKE IT, POWDER TO BREAK IT,', 'AND A LINE TO COME BACK BY. NO ONE CALLING HOLDS ALL THREE.'],
+    spawns: [...herdNight(VALLEY_HERD), ...herdNight(ROAD_HERD), ...herdNight(LAKE_HERD), ...herdDay(WOOD_HERD), ...herdDay(ALP_HERD), ...herdDay(HIGH_HERD), ...herdDay(FARM_HERD), ['ghoul', 50, 42], ['ghoul', 62, 38], ['ghoul', 164, 130], ['ghoul', 170, 128],
+      ['knight', 90, 44], ['bonebow', 98, 48], ['knight', 104, 40, 'gatewarden'], ['ghoul', 100, 44], ['wolf', 22, 78], ['wolf', 24, 80], ['wolf', 50, 90], ['wolf', 142, 118], ['wolf', 144, 120]],
+    absent: (G, kind) => kind === 'boar',
+    goal: (G) => { const n = (G.f.keyBell ? 1 : 0) + (G.f.keyPowder ? 1 : 0) + (G.f.keyRope ? 1 : 0); return !G.q.keys ? 'SPEAK TO SISTER IDA AT THE ABBEY' : n < 3 ? `GATHER THE KEYS: ${n} OF 3` : 'TELL SISTER IDA YOU ARE READY'; },
+    where: () => PL.ida,
+    next: (G) => (G.f.nightCalled ? 'night' : null),
   },
-
-  // ------------------------------------------------------------ the crows
-  sentry: {
-    name: 'Crow sentry', look: 'bandit', actor: 'sentry',
-    greet: [['Crow sentry', 'That is far enough. This is the Crow\'s Roost. Turn around - or tell me why Varga should care that you exist.']],
-    topics: [
-      { id: 'varga', label: 'I want to speak with Varga.', once: true,
-        say: [['Crow sentry', 'Your funeral. He is by the fire. Keep your hands where I can see them.']] },
-    ],
+  night: {
+    title: 'THE LONG NIGHT', hour: 8, rain: 0.8, snow: 104, fog: 0.1, scale: [1.9, 1.35],
+    lines: () => ['SAINT JODER\'S EVE. THE OLD PEOPLE CALL IT THE NIGHT THE ALP COMES HOME.', 'HE KNOWS WHAT YOU CARRY, AND WHERE YOU SLEEP.', 'TONIGHT THE HERD COMES DOWN FOR RUESTELI. ALL OF IT.', '',
+      'IRON IN THE GATE. BOWS ON THE WALL. SALT ON THE ROAD.', 'A BELL RUNG BY A LIVING HAND. AND NO DOOR OPENED FROM WITHIN.'],
+    spawns: [...herdNight(ROAD_HERD), ...herdNight(LAKE_HERD), ...herdDay(WOOD_HERD), ...herdDay(ALP_HERD), ...herdDay(HIGH_HERD), ...herdDay(FARM_HERD), ['ghoul', 50, 42], ['ghoul', 62, 38], ['knight', 90, 44], ['bonebow', 98, 48], ['wolf', 22, 86], ['wolf', 24, 88]],
+    absent: (G, kind) => kind === 'boar',
+    goal: (G) => (G.f.night === 'on' ? 'HOLD THE GATE' : G.f.night === 'won' ? 'DAWN' : 'MAKE RUESTELI READY, THEN TELL WENDEL TO BAR THE GATE'),
+    where: () => PL.wendel,
+    next: (G) => (G.f.night === 'won' ? 'vogt' : null),
   },
-  varga: {
-    name: 'Varga', look: 'varga', actor: 'varga',
-    greet: [['Varga', 'A drowned rat walks into my camp on its own legs. I am almost impressed. Speak.']],
-    topics: [
-      { id: 'iron', label: 'You took the smith\'s iron.', once: true, cond: (G) => G.q.crate && !G.inv.crate && G.q.crate.state !== 'done',
-        say: [['Varga', 'Took. Found. Liberated. It is mine now. Fifty gold makes it yours.'],
-          ['Varga', 'Or we settle it the old way: you and me, steel, and my crows keep their beaks out of it.']],
-        then: (G) => { G.f.crateAsked = 1; } },
-      { id: 'pay', label: 'Fifty gold for the crate.', cond: (G) => G.f.crateAsked && !G.f.crateGot && G.inv.gold >= 50,
-        say: [['Varga', 'Sold. Tell the smith her iron is safer with me than on that road.']],
-        then: (G, A) => { A.take('gold', 50); A.give('crate'); G.f.crateGot = 1; A.journal('crate', 'I bought the crate back from Varga. Time to bring it to Hedda.'); } },
-      { id: 'duel', label: 'Steel, then. You and me.', cond: (G) => G.f.crateAsked && !G.f.crateGot && G.f.duel !== 'won', end: true,
-        say: [['Varga', 'Hah! Stand back, crows. This one is mine.']],
-        then: (G) => { G.f.duel = 'on'; } },
-      { id: 'mournstead', label: 'What do you know of Mournstead?', once: true,
-        say: [['Varga', 'That their good elder was a poor man once. Then the old knight\'s tomb was broken open, and Osric had gold for walls.'],
-          ['Varga', 'Ask him where he got that pretty ring. We crows are thieves, but we never robbed the dead.']],
-        then: (G, A) => { G.f.vargaHint = 1; if (G.q.bell) A.journal('bell', 'Varga claims Elder Osric paid for the palisade with gold from Sir Aldric\'s tomb - and wears the dead knight\'s ring.'); } },
-      { id: 'key', label: 'That key on your belt. The sexton\'s.', once: true, cond: (G) => G.f.knowKey && !G.inv.key,
-        say: (G) => (G.f.duel === 'won'
-          ? [['Varga', 'The gravedigger\'s key? You earned it. Take the cursed thing - I have no wish to go where it leads.']]
-          : [['Varga', 'Opens some hole behind the chapel. I have no wish to go where it leads. Forty gold.']]),
-        then: (G, A) => { if (G.f.duel === 'won') { A.give('key'); A.journal('mourners', 'Varga gave me the sexton\'s key. It opens the hatch behind the chapel.'); } else G.f.keyPrice = 1; } },
-      { id: 'buykey', label: 'Forty gold for the key.', cond: (G) => G.f.keyPrice && !G.inv.key && G.inv.gold >= 40,
-        say: [['Varga', 'Pleasure. Do give the dead my regards.']],
-        then: (G, A) => { A.take('gold', 40); A.give('key'); A.journal('mourners', 'I bought the sexton\'s key from Varga. It opens the hatch behind the chapel.'); } },
-      sell('stiletto', 70, 'Varga'),
-      { id: 'war', label: 'I will take what I want. All of it.', end: true, cond: (G) => G.f.duel !== 'won',
-        say: [['Varga', 'Brave. Stupid, but brave. Crows! Dinner!']],
-        then: (G) => { G.f.banditWar = 1; } },
-    ],
+  vogt: {
+    title: 'THE PRICE OF THE HOCHSTADT', hour: 7, rain: 1, snow: 124, fog: 0.13, scale: [2.05, 1.4], day: true,
+    lines: (G) => ['RUESTELI STOOD. ' + (G.f.stayGate && G.f.traitor === 'zilla' ? 'EVERY ONE OF ITS PEOPLE SAW THE MORNING.' : 'NOT ALL OF ITS PEOPLE SAW THE MORNING.'),
+      'KALTBRUCK DID NOT. SOMEONE RAISED THE RIVER GATE AT MIDNIGHT,', 'AND THE HERD WALKED INTO THE LOWER TOWN LIKE CATTLE INTO A BYRE.', 'THE HOCHSTADT IS UNTOUCHED. ITS GATE IS SHUT. ITS LAMPS ARE LIT.', '',
+      G.f.vogtLetter ? 'YOU HAVE HIS SEAL ON A LETTER. GO AND ASK HIM ABOUT IT.' : 'ONE MAN HOLDS THE KEYS TO BOTH GATES. GO AND ASK HIM ABOUT IT.'],
+    spawns: [...herdDay(TOWN_HERD), ...herdDay(ROAD_HERD), ...herdDay(WOOD_HERD), ...herdDay(HIGH_HERD), ...herdDay(FARM_HERD), ...herdDay(LAKE_HERD), ['ghoul', 150, 100], ['ghoul', 168, 104], ['ghoul', 176, 98], ['knight', 160, 96, 'tk1'], ['knight', 164, 94, 'tk2'], ['bonebow', 158, 94], ['bonebow', 170, 94],
+      ['knight', 139, 100, 'tk3'], ['bonebow', 144, 104], ['ghoul', 128, 98]],
+    absent: (G, kind, id) => kind === 'boar' || (kind === 'wolf' && !id) || /^(toll|cut|road)/.test(id || ''),
+    goal: (G) => (!G.f.inHoch2 ? 'FIND A WAY INTO THE HOCHSTADT' : !G.f.vogt ? 'CONFRONT THE VOGT IN HIS HALL' : 'GO TO THE ICE GATE, NORTH OF THE BANNWALD'),
+    where: (G) => (!G.f.vogt ? PL.vogt : PL.firngate),
+    next: (G) => (G.f.vogt && G.f.firnOpen ? 'firn' : null),
   },
-
-  // ------------------------------------------------------------ the dead
-  wight: {
-    name: 'Sir Aldric', actor: 'wight',
-    greet: [['', 'The thing before the tomb lifts its head. Its voice is the voice of the bell.'], ['Sir Aldric', '...RETURN... WHAT WAS... TAKEN.']],
-    topics: [
-      { id: 'what', label: 'What was taken?', once: true,
-        say: [['Sir Aldric', 'THE RING OF MY OATH. I SWORE TO WATCH THE FEN... UNTIL IT IS RETURNED, I CANNOT STOP WATCHING.'],
-          ['Sir Aldric', 'THE THIEF WEARS IT STILL. BEHIND YOUR WALLS. BRING THE RING... OR BE BONE.']],
-        then: (G, A) => { G.f.wightSpoke = 1; A.journal('bell', 'The wight is Sir Aldric, a knight sworn to watch the fen. His oath-ring was stolen from his tomb, and the thief wears it in Mournstead. If I bring the ring, he may rest. Or I could simply destroy him.'); } },
-      { id: 'give', label: '[Give him the oath-ring.]', cond: (G) => G.inv.ring > 0, end: true,
-        say: [['', 'The dead knight closes his fist around the ring. Far above, for the first time in forty years, the bell hangs silent.'],
-          ['Sir Aldric', '...MY WATCH... IS ENDED. TAKE MY BLESSING, NAMELESS ONE. AND MY THANKS.']],
-        then: (G, A) => { A.take('ring'); G.f.wight = 'rest'; A.learn('oath', 0); A.journal('bell', 'I returned the oath-ring. Sir Aldric rests at last, and the bell is silent. I should tell Osric.'); A.xp(250); } },
-      { id: 'fight', label: 'I came to end you.', end: true,
-        say: [['Sir Aldric', 'THEN COME. I HAVE NOT SLEPT IN FORTY YEARS.']],
-        then: (G) => { G.f.wightWar = 1; } },
-    ],
+  firn: {
+    title: 'THE FIRN', hour: 12, rain: 1, snow: 200, fog: 0.16, scale: [2.2, 1.45], day: true, dusk: true,
+    lines: () => ['THE BELL WOKE IT. THE POWDER BROKE IT. THE LINE IS TIED BEHIND YOU.', 'UNDER YOUR FEET THE ICE IS FULL OF FACES, ALL TURNED THE SAME WAY.', '', 'THEY ARE LOOKING AT WHERE YOU ARE GOING.'],
+    spawns: [...herdDay(FIRN_HERD), ...herdDay(TOWN_HERD.slice(0, 8)), ...herdDay(ROAD_HERD), ...herdDay(WOOD_HERD), ...herdDay(HIGH_HERD), ...herdDay(FARM_HERD), ['wisp', 98, 22], ['wisp', 108, 20], ['wisp', 114, 28], ['knight', 104, 33, 'fk1'], ['knight', 100, 28], ['bonebow', 108, 28], ['ghoul', 96, 18], ['ghoul', 112, 22],
+      ['drowned', 232, 64], ['drowned', 240, 62], ['ghoul', 236, 57], ['knight', 224, 53], ['bonebow', 220, 48], ['drowned', 218, 56], ['ghoul', 226, 50], ['wisp', 222, 54], ['knight', 246, 53], ['drowned', 240, 53],
+      ['carrow', 249, 51, 'maid'], ['knight', 233, 47, 'fk2'], ['knight', 239, 47, 'fk3']],
+    absent: (G, kind, id) => kind === 'boar' || (kind === 'wolf' && !id) || /^(toll|cut|road|poach|tow)/.test(id || ''),
+    goal: (G) => (!G.dead.maid ? 'GO DOWN THROUGH THE ICE' : 'TAKE THE STAIR BEYOND THE CHURNING HALL'),
+    where: () => PL.firnmouth,
+    next: (G) => (G.f.inAlp ? 'alp' : null),
   },
-
-  woman: { name: 'Villager', look: 'woman', tx: 38, ty: 52,
-    greet: [['Villager', 'You are the one the sea gave back? Stay near the fire tonight. Do not look toward the fen when it tolls.']], topics: [] },
-  man: { name: 'Jorun', look: 'man', tx: 49, ty: 51,
-    greet: [['Jorun', 'My brother went to silence that bell. He came back last week. Walking. We had to bar the gate against him.']],
-    topics: [
-      { id: 'brother', label: 'Tell me about your brother.', once: true,
-        say: [['Jorun', 'Halvard. A fisherman, like our father. He stood at the gate three nights, saying nothing, only looking in. Then he went back into the fen.'],
-          ['Jorun', 'Shepherds see him on the islet east of the chapel, past the plank road, where he used to set his eel traps. He does not hunt like the others. He just stands, facing home.'],
-          ['Jorun', 'I cannot leave him like that, and I cannot do it myself. Give him rest. He wears a tin fish at his throat - bring it to me, so I know it is done.']],
-        then: (G, A) => A.journal('brother', 'Jorun\'s brother Halvard walks among the drowned. He stands on the islet east of the chapel, past the plank road, and wears a tin charm. Jorun asks me to give him rest and bring back the charm.') },
-      { id: 'name', label: 'Did your mother have another name for him?', once: true, cond: (G) => G.q.brother && !G.f.halvard,
-        say: [['Jorun', 'She did. She never called him Halvard, not once. But she died when I was four, and he would thump me if I used it. It is gone from me.'],
-          ['Jorun', 'Old Tobin dug her grave. And the witch Mirna physicked us both as children. One of them might know.']],
-        then: (G, A) => A.journal('brother', 'Their mother had a pet name for Halvard, but Jorun has forgotten it. Tobin dug her grave; Mirna treated the boys as children.') },
-      { id: 'rest', label: 'He knew his name at the end. He went gently.', once: true, cond: (G) => G.f.halvard === 'rest' && G.inv.charm > 0,
-        say: [['Jorun', 'Reed. Gods. Reed - that was it. She would call it across the water at dusk.'],
-          ['Jorun', '(He closes your hand around the tin fish.) No. Keep it. He gave it to you, not to me. The fen knew him; maybe it will know you by it.'],
-          ['Jorun', 'This was to buy his stone. Take it. I will carve the stone myself.']],
-        then: (G, A) => { A.take('charm'); A.learn('charm', 0); A.give('gold', 60); G.f.brotherDone = 'rest'; A.journal('brother', 'Jorun let me keep his brother\'s charm. The drowned are slower to notice me now.', 'done'); A.xp(120); } },
-      { id: 'salt', label: 'It is done. Grave salt. He felt nothing.', once: true, cond: (G) => G.f.halvard === 'salt' && G.inv.charm > 0,
-        say: [['Jorun', 'Nothing. Well. Nothing is better than what he had.'], ['Jorun', 'Thank you. Here. It is not much.']],
-        then: (G, A) => { A.take('charm'); A.give('gold', 40); G.f.brotherDone = 'salt'; A.journal('brother', 'I brought Jorun the charm. Halvard lies still.', 'done'); A.xp(80); } },
-      { id: 'truth', label: 'I cut him down. Here is his charm.', once: true, cond: (G) => G.f.halvard === 'slain' && G.inv.charm > 0 && !G.f.brotherDone,
-        say: [['Jorun', '(He takes the charm and wipes it clean on his sleeve, slowly.)'], ['Jorun', 'I asked for rest and you brought me a killing. But I asked. Take your pay, and do not tell me how it went.']],
-        then: (G, A) => { A.take('charm'); A.give('gold', 25); G.f.brotherDone = 'slain'; A.journal('brother', 'I told Jorun the truth and gave him the charm. He paid me and turned away.', 'done'); A.xp(60); } },
-      { id: 'lie', label: '[Lie] He went gently. He said your name.', once: true, cond: (G) => G.f.halvard === 'slain' && G.inv.charm > 0 && !G.f.brotherDone,
-        say: [['Jorun', 'He did? He... (His face breaks open.) Then he was still in there. Thank you. Thank you, stranger.'], ['', 'The tin fish is still flecked with green blood. Jorun does not seem to see it.']],
-        then: (G, A) => { A.take('charm'); A.give('gold', 60); G.f.brotherDone = 'lie'; A.journal('brother', 'I gave Jorun the charm and a kinder story than the true one.', 'done'); A.xp(60); } },
-    ] },
-
-  halvard: {
-    name: 'Halvard', actor: 'halvard',
-    greet: [['', 'A drowned man stands at the water\'s edge with a tin fish at his throat. He does not lunge. He looks past you, toward Mournstead.'], ['Halvard', '...GATE... SHUT...']],
-    topics: [
-      { id: 'name_rush', label: 'Call him by name: "Rush".', end: true, cond: (G) => G.q.brother && !G.f.halvard,
-        say: [['me', 'Rush. Come home, Rush.'],
-          ['', 'The name means nothing to him. Something that was patient in his face goes out.'],
-          ['Halvard', '...NOT... MINE!']],
-        then: (G, A) => { G.f.halvardWar = 1; } },
-      { id: 'name_heron', label: 'Call him by name: "Heron".', end: true, cond: (G) => G.q.brother && !G.f.halvard,
-        say: [['me', 'Heron. Come home, Heron.'],
-          ['', 'The name means nothing to him. Something that was patient in his face goes out.'],
-          ['Halvard', '...NOT... MINE!']],
-        then: (G, A) => { G.f.halvardWar = 1; } },
-      { id: 'name_willow', label: 'Call him by name: "Willow".', end: true, cond: (G) => G.q.brother && !G.f.halvard,
-        say: [['me', 'Willow. Come home, Willow.'],
-          ['', 'The name means nothing to him. Something that was patient in his face goes out.'],
-          ['Halvard', '...NOT... MINE!']],
-        then: (G, A) => { G.f.halvardWar = 1; } },
-      { id: 'name_reed', label: 'Call him by name: "Reed".', end: true, cond: (G) => G.q.brother && !G.f.halvard,
-        say: [['me', 'Reed. Your mother is calling you in, Reed. It is late.'],
-          ['', 'The drowned man goes very still. Fen water runs from his eyes. When he speaks, it is almost a living voice.'],
-          ['Halvard', '...REED. YES. I WAS... REED. TELL JORUN... THE GATE WAS RIGHT TO BE SHUT.'],
-          ['Halvard', 'THE DOOR UNDER THE BELL... OPENS BY ITSELF AT MIDNIGHT. I WENT IN. DO NOT GO IN ANGRY.'],
-          ['', 'He lifts the tin charm over his head, sets it in your palm, and walks out into the pool until the water closes.']],
-        then: (G, A) => { G.f.halvard = 'rest'; A.vanish('halvard'); A.give('charm'); A.journal('brother', 'I called Halvard by the name his mother gave him. He remembered himself, gave me his charm and walked into the water in peace. Jorun should hear of it.'); A.xp(120); } },
-      { id: 'name_rook', label: 'Call him by name: "Rook".', end: true, cond: (G) => G.q.brother && !G.f.halvard,
-        say: [['me', 'Rook. Come home, Rook.'],
-          ['', 'The name means nothing to him. Something that was patient in his face goes out.'],
-          ['Halvard', '...NOT... MINE!']],
-        then: (G, A) => { G.f.halvardWar = 1; } },
-      { id: 'salt', label: '[Cast the grave salt at his feet.]', end: true, cond: (G) => G.inv.salt > 0 && !G.f.halvard,
-        say: [['', 'The salt hisses on the wet stone. The drowned man folds like a cut net, and does not move again. He never looked at you.']],
-        then: (G, A) => { A.take('salt'); G.f.halvard = 'salt'; A.vanish('halvard'); A.give('charm'); if (G.q.brother) A.journal('brother', 'The grave salt laid Halvard down without a word. I have his charm for Jorun.'); A.xp(60); } },
-      { id: 'fight', label: 'Draw your weapon.', end: true,
-        say: [['Halvard', '...NNNH.']],
-        then: (G) => { G.f.halvardWar = 1; } },
-    ],
+  alp: {
+    title: 'THE FAIR ALP', hour: 12, rain: 1, snow: 200, fog: -0.2, scale: [2.3, 1.5], day: true, dusk: true,
+    lines: () => ['GRASS. WARM WIND. A HUNDRED SUMMERS OLD, AND NOT ONE BLADE OF IT BROWN.', 'THE ICE IS THE SKY HERE, AND IT IS FULL OF LIGHT.', 'CATTLE BELLS, FAR OFF, COMING HOME.', '', 'HE IS SITTING ON THE BENCH BY THE DOOR, WHITTLING. HE HAS KEPT A PLACE FOR YOU.'],
+    spawns: [...herdDay(TOWN_HERD.slice(0, 8)), ...herdDay(ROAD_HERD), ...herdDay(WOOD_HERD), ...herdDay(HIGH_HERD), ...herdDay(FIRN_HERD), ['king', 234, 81, 'senn']],
+    absent: (G, kind, id) => kind === 'boar' || (kind === 'wolf' && !id),
+    goal: (G) => (G.f.senn ? '' : 'SPEAK TO THE SENN'),
+    where: () => PL.firnmouth,
+    next: () => null,   // it ends with an ending
+  },
+  thaw: {
+    head: 'EPILOGUE', title: (G) => (G.f.crowned ? 'THE NEW SENN' : 'THAW'), hour: 7, rain: 0, snow: 28, fog: -0.05, scale: [1.6, 1.3], quiet: true, spawns: [],
+    snowOf: (G) => (G.f.crowned ? 200 : 28),
+    lines: (G) => (G.f.crowned ? ['THE BELL IS HEAVY, AND IT FITS YOUR HAND.', 'THE HERD TURNS ITS FACES TO YOU, LIKE CATTLE TO A SALT LICK.', 'IT WILL NOT BE SUMMER IN THE VALLEY AGAIN.', '', 'BUT NOTHING IN IT WILL EVER BE COLD.'] :
+      ['THE ICE WENT BACK UP THE MOUNTAIN IN A WEEK, LIKE A TIDE GOING OUT.', 'WHERE THE BELLED LAY DOWN, THEY BURIED THEM, AND HUNG THE BELLS IN THE CHURCH.', 'NOBODY IN RUESTELI HAS ASKED WHAT YOU ARE MADE OF. THEY SET A PLACE FOR YOU.', '', 'THE HIGH VALLEY IS YOURS TO WANDER.']),
+    absent: (G, kind) => (!G.f.crowned && isUndead(kind)),
+    goal: () => '',
+    next: () => null,
   },
 };
-
-// ================================================================ more of Mournstead, bounties, and chapter two
-Object.assign(ITEMS, {
-  stew: { name: 'Marta\'s eel stew', icon: 'potion', type: 'use', heal: 45, desc: 'Hot, grey, and better than it looks. Mostly.' },
-  maul: { name: 'The Ox\'s maul', icon: 'weapon', type: 'weapon', cls: 'axe', dmg: 25, reach: 21, desc: 'A lump of iron on an ash haft. It took two men to rob one traveller before he had this.' },
-  gaff: { name: 'Carrow\'s gaff', icon: 'weapon', type: 'weapon', cls: 'spear', dmg: 24, reach: 35, desc: 'A wrecker\'s hook-spear. It has pulled drowning men closer, never out.' },
-  cagekey: { name: 'Cage key', icon: 'key', type: 'quest', desc: 'Crude iron. It smells of fish oil.' },
-  logpage: { name: 'Torn page of a keeper\'s log', icon: 'scroll', type: 'quest', desc: '"...the true light is bone, never weed. Bone opens the signal and blood closes it. So my mother kept it, and hers..."' },
-});
-Object.assign(PERKS, {
-  secondwind: { name: 'Second Wind', desc: 'Stamina starts returning sooner after you spend it.' },
-  steadfast: { name: 'Steadfast', desc: 'Blocking a blow costs far less stamina.' },
-  packbane: { name: 'Packbane', desc: 'Beasts deal a quarter less damage to you.' },
-  ironskin: { name: 'Iron Skin', desc: 'Two points of armour, whatever you wear.' },
-  fenwalker: { name: 'Fenwalker', desc: 'Bog water no longer slows you.' },
-  lightkeeper: { name: 'Lightkeeper', desc: 'You carry more light with you in the dark.' },
-});
-Object.assign(QUESTS, { bounty: 'Blood Money', light: 'The False Light' });
-
-const bountyDone = (G, A) => { if (G.f.paid_ox && G.f.paid_greymaw && G.f.paid_nettle) A.journal('bounty', 'All three notices are answered. The board in Mournstead is bare.', 'done'); };
-const claim = (id, label, perk, gold, lines) => ({ id: 'claim_' + id, label, once: true, cond: (G) => G.dead[id] && !G.f['paid_' + id], say: lines,
-  then: (G, A) => { G.f['paid_' + id] = 1; A.give('gold', gold); A.learn(perk, 0); A.xp(80); if (!G.q.bounty) A.journal('bounty', 'Brann pays for certain heads.'); bountyDone(G, A); } });
-
-NPCS.sentry.look = 'sentryw';
-NPCS.woman.walk = 'woman';
-NPCS.brann.topics.push(
-  claim('ox', 'The Ox will take no more tolls.', 'ironskin', 70, [['Brann', 'The Ox? He broke two of my men like kindling. And you just... hm.'], ['Brann', 'Seventy, as posted. And come here - this is how you wear a blow instead of eating it.']]),
-  claim('greymaw', 'Greymaw is dead. The pack is scattered.', 'packbane', 60, [['Brann', 'Then the shepherds can stop burying half-sheep. Sixty gold.'], ['Brann', 'You fight beasts like someone who has learned where they do not bite. Keep that.']]),
-  claim('nettle', 'Old Nettle will brew nothing more.', 'fenwalker', 80, [['Brann', 'You walked into her hollow and walked out. I did not think that sentence could be said.'], ['Brann', 'Eighty. And you have the fen in your legs now, I can see it. It will not hold you the way it holds us.']]),
-);
-NPCS.garrick.topics.push(
-  { id: 'light', label: 'The bell is silent. What now?', once: true, cond: (G) => G.f.bellDone,
-    say: [['Garrick', 'Now you look out to sea at night, as I do. See it? A green light, on Gallows Rock. That tower was dark for twenty years.'],
-      ['Garrick', 'Three ships on the reef this month. Yours was one. A ship steers for a light, friend. Somebody lit that one where no harbour is.'],
-      ['Garrick', 'Old Corm keeps a boat at the jetty, south along the sand. He will not take just anyone. And ask in the village who has been selling ship\'s brass.']],
-    then: (G, A) => A.journal('light', 'A green light burns on Gallows Rock, out to sea, and ships follow it onto the reef - mine did. Corm the ferryman keeps a boat at the jetty on the southern shore. Garrick says someone in Mournstead is selling ship\'s brass.') },
-  { id: 'lightdone', label: 'The light on the Rock is true again.', once: true, cond: (G) => G.f.light === 'true' || G.f.light === 'smashed',
-    say: (G) => [['Garrick', 'I saw it turn. White, dark, dark, red - my grandfather\'s signal. I did not think I would see it again.'],
-      ['Garrick', G.dead.carrow ? 'And Carrow feeds the crabs. Then it is finished, and the coast can sleep.' : 'Carrow still breathes, though. Her kind does not forgive a darkened purse. Sleep light.'],
-      ['Garrick', 'You came out of the sea with nothing. Take the hut by the fire when I am gone. Somebody should watch this shore who knows what it costs.']],
-    then: (G, A) => { A.give('gold', 120); A.xp(250); A.journal('light', 'The true signal burns on Gallows Rock. No more ships will follow a green light onto the reef.', 'done'); G.f.ending2 = G.dead.carrow ? 'purged' : 'beacon'; A.end2(); } },
-);
-
-Object.assign(NPCS, {
-  marta: { name: 'Marta', look: 'marta', at: 'marta',
-    greet: [['Marta', 'Stew is eight, ale is talk, and talk is free if you buy the stew. Sit. You look like the fen chewed on you.']],
-    topics: [
-      sell('stew', 8, 'Marta'),
-      { id: 'ox', label: 'Who is the Ox?', once: true,
-        say: [['Marta', 'A crow who got too big for Varga\'s roost. Keeps a toll camp in the west wood, off the wolf trail. Swings a maul you could anchor a ship with.'],
-          ['Marta', 'He plants his feet before he brings it down - you can see where it will land. Do not be there. And he never turns fast.']] },
-      { id: 'greymaw', label: 'And Greymaw?', once: true,
-        say: [['Marta', 'The pack mother. Far north-east, where the wood goes black. She never comes alone, and when she howls, more come.'],
-          ['Marta', 'My husband hunted her with a boar spear. He said: let her jump onto the point. He was right for eleven years.']] },
-      { id: 'nettle', label: 'Old Nettle?', once: true,
-        say: [['Marta', 'Mirna\'s sister, some say, though Mirna spits when you say it. Deep in the fen, past the islet. She throws a light that follows you - you cannot outrun it, only step aside at the last.'],
-          ['Marta', 'And she is never where you swing. Wait until she has thrown, then go in.']] },
-      { id: 'brass', label: 'Who is selling ship\'s brass?', once: true, cond: (G) => G.q.light,
-        say: [['Marta', 'Hush. ...Ysra, by her cart. A ship\'s bell, lamps, a sextant with a dead man\'s name on it. She says she finds them on the tideline. Tidy tideline.']],
-        then: (G, A) => { G.f.knowFence = 1; A.journal('light', 'Marta says the pedlar Ysra sells ship\'s fittings she claims to find on the tideline.'); } },
-      teach('secondwind', 2, 'Marta', 'Thirty years hauling kegs. You breathe out when you lift, in when you set down, and never hold it. There - feel that? You were starving yourself.', 'Come back when you have been properly out of breath a few more times.'),
-    ] },
-  ysra: { name: 'Ysra', look: 'ysra', at: 'ysra',
-    greet: [['Ysra', 'Needles, thread, salves, small comforts. And for the discerning: curiosities. I do not ask where you got your coin. Extend me the courtesy.']],
-    topics: [
-      sell('draught', 18, 'Ysra'), sell('leather', 65, 'Ysra'),
-      { id: 'brass', label: 'That ship\'s bell on your cart. It says MARIGOLD.', once: true, cond: (G) => G.q.light,
-        say: [['Ysra', '...Does it.'], ['me', 'I was aboard the Marigold when she struck.'],
-          ['Ysra', 'Then you are luckier than her bell. I buy from people who row in at night. I do not light any lamps. But I see you will not let it lie.']],
-        then: (G) => { G.f.ysraCaught = 1; G.f.knowFence = 1; } },
-      { id: 'pay', label: 'Forty gold, and you tell me how to walk into their camp.', cond: (G) => G.f.ysraCaught && !G.f.wreckPass && G.inv.gold >= 40,
-        say: [['Ysra', 'A buyer. Good. The lookout will ask what colour the weed is. It is green. Say nothing else and keep your hands empty.']],
-        then: (G, A) => { A.take('gold', 40); G.f.wreckPass = 1; A.journal('light', 'Ysra sold me the wreckers\' password: when the lookout asks, "the weed is green".'); } },
-      { id: 'threat', label: '[Strength 8] You will tell me. Now.', cond: (G) => G.f.ysraCaught && !G.f.wreckPass && G.p.str >= 8,
-        say: [['Ysra', 'Easy! Easy. The weed is green. That is what you tell the lookout. Now take your hand off my cart.']],
-        then: (G, A) => { G.f.wreckPass = 1; A.journal('light', 'I shook the wreckers\' password out of Ysra: "the weed is green".'); } },
-      { id: 'brann', label: 'Tell me, or tell Brann why you have a drowned ship\'s bell.', cond: (G) => G.f.ysraCaught && !G.f.wreckPass && G.f.entered && G.f.entered !== 'sneak',
-        say: [['Ysra', 'You would. You have that look. Fine: the weed is green. Say it to the lookout. And we never spoke.']],
-        then: (G, A) => { G.f.wreckPass = 1; A.journal('light', 'Ysra gave up the wreckers\' password rather than face Brann: "the weed is green".'); } },
-    ] },
-  ansa: { name: 'Sister Ansa', look: 'ansa', at: 'ansa',
-    greet: [['Sister Ansa', 'Saint Ysolde keep you. She kept no one else. Forgive me - I have been the last sister of an empty chapel for a long time.']],
-    topics: [
-      { id: 'heal', label: 'Bind my wounds. (5 gold)', cond: (G, A) => G.inv.gold >= 5 && A.hurt(),
-        say: [['Sister Ansa', 'Hold still. You people always fidget. There. It will scar, but you seem to collect those.']],
-        then: (G, A) => { A.take('gold', 5); A.heal(); } },
-      { id: 'saint', label: 'Who was Saint Ysolde?', once: true,
-        say: [['Sister Ansa', 'A girl who rang the chapel bell through a three-day flood so the fen folk could find high ground. She drowned at the rope.'],
-          ['Sister Ansa', 'The four Mourners in the yard were the ones who would not come when she rang. The order buried them where they could hear it forever.']] },
-      { id: 'mourners', label: 'In what order were the Mourners buried?', once: true, cond: (G) => G.q.mourners && !G.f.cryptOpen,
-        say: [['Sister Ansa', 'That was the sexton\'s knowledge, not ours. But I will tell you what the novices were taught: read the stones, not the faces. The faces lie.']] },
-    ] },
-  bera: { name: 'Old Bera', look: 'bera', at: 'bera', walk: 'bera',
-    greet: [['Old Bera', 'I counted the graves again this morning. Same number. That is a good day in Mournstead.']],
-    topics: [
-      { id: 'osric', label: 'You have lived here long?', once: true,
-        say: [['Old Bera', 'Longer than the wall. I remember Osric barefoot. I remember the spring he was suddenly not. Nobody asked. We wanted the wall.']] },
-    ] },
-  wat: { name: 'Wat', look: 'wat', at: 'wat', walk: 'wat',
-    greet: [['Wat', 'Keep to the road inside the wall. Brann says you are allowed. Brann says a lot of things.']],
-    topics: [
-      teach('steadfast', 2, 'Wat', 'Do not catch the blow with your arm. Catch it with your legs, through the arm. Again. There. Now it costs you nothing.', 'Hold a line for a night or two, then ask me again.'),
-    ] },
-
-  corm: { name: 'Corm', look: 'corm', at: 'corm',
-    greet: [['Corm', 'Boat is not for hire. Not to the Rock. I have carried enough people one way.']],
-    topics: [
-      { id: 'rock', label: 'What is on Gallows Rock?', once: true,
-        say: [['Corm', 'A lighthouse, a reef, and Mother Carrow\'s people. They came a year gone, in the fog. The keeper was a woman called Edda. I do not know if she still is.'],
-          ['Corm', 'They changed the lamp. A captain sees green, he thinks: harbour. He finds out otherwise.']],
-        then: (G, A) => { if (G.q.light) A.journal('light', 'Gallows Rock is held by wreckers under one Mother Carrow. They turned the lighthouse lamp green. The old keeper, Edda, may still be alive there.'); } },
-      { id: 'pay', label: 'Thirty gold says the boat is for hire.', cond: (G) => !G.f.ferry && G.inv.gold >= 30,
-        say: [['Corm', 'Thirty says a lot. Get in. If you are not at the boat when the tide turns, I was never here.']],
-        then: (G, A) => { A.take('gold', 30); G.f.ferry = 1; } },
-      { id: 'charm', label: '[Show Halvard\'s tin fish.]', cond: (G) => !G.f.ferry && G.p.perks.charm,
-        say: [['Corm', 'That is Halvard\'s. He crewed for me nine summers. ...He is at rest, then? Then sit down. A fisher\'s token rides free.']],
-        then: (G) => { G.f.ferry = 1; } },
-      { id: 'ship', label: 'My ship followed that light. I am going, with you or in your boat without you.', cond: (G) => !G.f.ferry && G.p.lvl >= 6,
-        say: [['Corm', '(He looks at you for a long moment, the way a man looks at weather.)'], ['Corm', 'Aye. You would. Then better I row; you would only put her on the reef.']],
-        then: (G) => { G.f.ferry = 1; } },
-      { id: 'cross', label: 'Take me to the Rock.', cond: (G) => G.f.ferry, end: true,
-        say: [['', 'Corm rows without a word. The green light grows until it paints the oars.']],
-        then: (G, A) => A.sail('rock') },
-    ] },
-
-  lookout: { name: 'Lookout', look: 'wrecker', actor: 'lookout',
-    greet: [['Lookout', 'Far enough, wet-foot. Nobody lands on the Rock by accident twice. What colour is the weed?']],
-    topics: [
-      { id: 'pass', label: 'The weed is green.', cond: (G) => G.f.wreckPass && !G.f.wreckIn, end: true,
-        say: [['Lookout', 'So it is. Ysra\'s, are you? Go up. Touch nothing with a lock on it, and stay away from the tower.']],
-        then: (G, A) => { G.f.wreckIn = 1; A.journal('light', 'The password got me into the wreckers\' camp. I am to keep away from locks and from the tower.'); } },
-      { id: 'guess', label: 'Brown?', once: true, cond: (G) => !G.f.wreckPass,
-        say: [['Lookout', 'Hah. No. Row home while you have arms.']] },
-      { id: 'fight', label: 'Red, in a moment.', end: true, cond: (G) => !G.f.wreckIn,
-        say: [['Lookout', 'CARROW! Company!']], then: (G) => { G.f.wreckWar = 1; } },
-    ] },
-  carrow: { name: 'Mother Carrow', look: 'carrow', actor: 'carrow',
-    greet: [['Mother Carrow', 'You have a drowned look, child. I know it well; I have given it to so many. Come to trade, or to be tiresome?']],
-    topics: [
-      { id: 'ship', label: 'The Marigold. That was your light.', once: true,
-        say: [['Mother Carrow', 'The sea takes ships, child. I only tell it which. Forty souls, was it? And one the tide did not want. How interesting you are.']] },
-      { id: 'fence', label: 'Who buys what you take?', once: true,
-        say: (G) => [['Mother Carrow', 'A pedlar with clever fingers. And Mournstead buys from her, and asks nothing.'],
-          ['Mother Carrow', G.f.ending === 'exposed' ? 'Their old elder took his tenth, before somebody took his chair.' : 'Their good elder takes his tenth. Did you think a ring was the only thing he ever stole?']] },
-      { id: 'join', label: 'Cut me in.', once: true, cond: (G) => !G.f.light,
-        say: [['Mother Carrow', 'There it is. The drowned always understand, in the end. Two hundred now, and a share of every hull.'], ['', 'The lamp stays green. Far out, a ship\'s lantern turns toward it.']],
-        then: (G, A) => { A.give('gold', 200); G.f.light = 'joined'; G.f.wreckIn = 1; A.journal('light', 'I took Mother Carrow\'s coin. The green light burns on, and I have a share in what it brings.', 'done'); G.f.ending2 = 'wrecker'; A.end2(); } },
-      { id: 'fight', label: 'I came to put your light out.', end: true, cond: (G) => G.f.light !== 'joined',
-        say: [['Mother Carrow', 'Then come up out of the water, little wreck, and let me finish what the reef began.']], then: (G) => { G.f.wreckWar = 1; } },
-    ] },
-  edda: { name: 'Edda', look: 'edda', at: 'cage',
-    greet: [['Edda', 'Do not stare. Either you are one of hers and you have come to gloat, or you are not, and you are wasting time.']],
-    topics: [
-      { id: 'who', label: 'You are the keeper.', once: true,
-        say: [['Edda', 'Edda. Third keeper of my name. They keep me alive because none of them can trim a wick without setting fire to themselves.'],
-          ['Edda', 'The lamp has three glasses and a shutter. Green was only ever for testing the lens. Any sailor born on this coast knows the true signal - which is why she wrecks strangers.']],
-        then: (G, A) => A.journal('light', 'Edda, the keeper, is caged in the wreckers\' camp. The lamp has three glasses - white, red, green - and a shutter. There is a true signal the coast knows.') },
-      { id: 'key', label: '[Unlock the cage.]', cond: (G) => !G.f.eddaFree && G.inv.cagekey > 0,
-        say: [['', 'The lock gives. Edda steps out, stretches until her spine cracks, and takes the key from your hand as if it were hers. It is.']],
-        then: (G, A) => { A.take('cagekey'); G.f.eddaFree = 'key'; A.xp(80); } },
-      { id: 'pick', label: '[Dagger] Work the lock with your blade.', cond: (G) => !G.f.eddaFree && (G.inv.knife > 0 || G.inv.stiletto > 0),
-        say: [['', 'A fish-oiled lock made by people who steal for a living and have never needed to keep anyone out. It takes four breaths.']],
-        then: (G, A) => { G.f.eddaFree = 'pick'; A.xp(80); } },
-      { id: 'bend', label: '[Strength 9] Bend the bars.', cond: (G) => !G.f.eddaFree && G.p.str >= 9,
-        say: [['', 'The iron complains, then gives. Edda looks at the gap, then at you.'], ['Edda', 'Well. That is one way.']],
-        then: (G, A) => { G.f.eddaFree = 'bend'; A.xp(80); } },
-      { id: 'signal', label: 'What is the true signal?', once: true, cond: (G) => G.f.eddaFree,
-        say: [['Edda', 'My mother made me say it before I could walk. "Show them bone. Hold the dark for two breaths. Then blood. Never the weed."'],
-          ['Edda', 'Four turns of the wheel at the lamp door. Get one wrong and the whole Rock will see the beam stutter. They are thieves, not fools.']],
-        then: (G, A) => A.journal('light', 'Edda\'s signal: "Show them bone. Hold the dark for two breaths. Then blood. Never the weed." Four turns at the lamp door, in the lighthouse.') },
-      { id: 'thanks', label: 'The light is true again.', once: true, cond: (G) => G.f.eddaFree && (G.f.light === 'true' || G.f.light === 'smashed'),
-        say: [['Edda', 'I saw. I have not seen my own light from the outside in a year.'], ['Edda', 'Here. Keepers learn to carry the lamp in their eyes. It is the only thing I have to give that she did not take.']],
-        then: (G, A) => { A.learn('lightkeeper', 0); A.xp(100); } },
-    ] },
-});
-
-// ================================================================ materials and trades
-Object.assign(ITEMS, {
-  ore: { name: 'Bog iron ore', icon: 'ore', type: 'mat', desc: 'Rusty lumps out of the fen and the reef. Two, and charcoal, make a bar.' },
-  coal: { name: 'Charcoal', icon: 'coal', type: 'mat', desc: 'Hedda burns it herself and sells it by the scoop.' },
-  wood: { name: 'Seasoned ash', icon: 'wood', type: 'mat', desc: 'Deadfall from the Wolfwood, dry enough to haft a blade.' },
-  bone: { name: 'Old bone', icon: 'bone', type: 'mat', desc: 'From things that should have stayed buried. Hard as horn.' },
-  silk: { name: 'Spider silk', icon: 'silk', type: 'mat', desc: 'Stronger than gut, and it never rots.' },
-  gland: { name: 'Toad gland', icon: 'gland', type: 'mat', desc: 'Do not squeeze it.' },
-  tusk: { name: 'Boar tusk', icon: 'tusk', type: 'mat', desc: 'Curved, yellow, and sharper than most village steel.' },
-  hide: { name: 'Boar hide', icon: 'pelt', type: 'mat', desc: 'Thick as a thumb. Needs curing.' },
-  shell: { name: 'Crab shell', icon: 'shell', type: 'mat', desc: 'Plate from a reef crab. You have seen what bounces off it.' },
-  dust: { name: 'Corpse-light ash', icon: 'dust', type: 'mat', desc: 'What a corpse-light leaves. It is still faintly cold.' },
-  saltiron: { name: 'Drowned iron', icon: 'saltiron', type: 'mat', desc: 'Ship\'s fittings, years under. The sea has done something to it that a forge cannot.' },
-  ingot: { name: 'Fen-iron bar', icon: 'ingot', type: 'mat', desc: 'Smelted at the anvil. The start of anything worth carrying.' },
-  steel: { name: 'Grey steel bar', icon: 'steel', type: 'mat', desc: 'Fen iron folded with drowned iron. Nobody sells this.' },
-  cured: { name: 'Cured leather', icon: 'cured', type: 'mat', desc: 'Scraped, stretched and smoked on the rack.' },
-  // made at the anvil; nobody sells these
-  falchion: { name: 'Fen-iron falchion', icon: 'weapon', type: 'weapon', cls: 'sword', dmg: 21, reach: 22, made: true, desc: 'Your own first blade. Ugly, and better than anything on Hedda\'s wall.' },
-  fang: { name: 'Tusk-hilt fang', icon: 'weapon', type: 'weapon', cls: 'dagger', dmg: 13, reach: 14, made: true, desc: 'A short blade on a boar-tusk grip. Made for someone\'s back.' },
-  tuskspear: { name: 'Tusk spear', icon: 'weapon', type: 'weapon', cls: 'spear', dmg: 18, reach: 35, made: true, desc: 'Ash, iron, and two tusks lashed below the point so it cannot go too deep.' },
-  bonemace: { name: 'Bone-studded mace', icon: 'weapon', type: 'weapon', cls: 'blunt', dmg: 15, reach: 19, made: true, desc: 'The dead helped make it. It dazes whatever it lands on.' },
-  longsword: { name: 'Grey steel longsword', icon: 'weapon', type: 'weapon', cls: 'sword', dmg: 28, reach: 25, made: true, desc: 'Folded steel, leather grip. It rings when it leaves the scabbard.' },
-  bearded: { name: 'Bearded axe', icon: 'weapon', type: 'weapon', cls: 'axe', dmg: 33, reach: 22, made: true, desc: 'A long beard on the blade to hook a shield down. Hedda looked at it twice.' },
-  reefpike: { name: 'Reef pike', icon: 'weapon', type: 'weapon', cls: 'spear', dmg: 26, reach: 37, made: true, desc: 'Grey steel point, crab-shell langets. Nothing bites through the shaft.' },
-  needle: { name: 'Widow\'s needle', icon: 'weapon', type: 'weapon', cls: 'dagger', dmg: 19, reach: 15, made: true, desc: 'Silk-wrapped, quenched in toad gall. From behind it is the end of the argument.' },
-  gravehammer: { name: 'Grave hammer', icon: 'weapon', type: 'weapon', cls: 'blunt', dmg: 24, reach: 20, made: true, desc: 'A steel head packed with bone. Knights fall down when it speaks.' },
-  ghostblade: { name: 'Corpse-light blade', icon: 'weapon', type: 'weapon', cls: 'sword', dmg: 35, reach: 26, cold: true, made: true, desc: 'Quenched in cold ash. It glows a little when the dead are near. Aldric\'s sword is its lesser.' },
-  blackaxe: { name: 'The Black Answer', icon: 'weapon', type: 'weapon', cls: 'axe', dmg: 40, reach: 23, made: true, desc: 'Hedda made the Argument. You made what ends it.' },
-  tidelance: { name: 'Tide-lance', icon: 'weapon', type: 'weapon', cls: 'spear', dmg: 32, reach: 38, made: true, desc: 'Steel and drowned iron, shell-armoured to the grip. The sea\'s own spear.' },
-  // made on the rack
-  wolfcoat: { name: 'Wolfhide coat', icon: 'armor', type: 'armor', def: 4, look: 'wolfcoat', made: true, desc: 'Cured hide with the fur left on. Warmer and tougher than a bought jerkin.' },
-  brigandine: { name: 'Boarhide brigandine', icon: 'armor', type: 'armor', def: 8, look: 'brigandine', made: true, desc: 'Boar leather riveted over iron plates. It turns more than mail does.' },
-  shellmail: { name: 'Shellmail', icon: 'armor', type: 'armor', def: 11, look: 'shellmail', made: true, desc: 'Crab plate on steel rings. You have become hard to open.' },
-  // brewed
-  poultice: { name: 'Root poultice', icon: 'herb', type: 'use', heal: 60, made: true, desc: 'Three roots boiled down to one that works.' },
-  elixir: { name: 'Black elixir', icon: 'potion', type: 'use', heal: 130, made: true, desc: 'Thick, cold, and it mends nearly anything.' },
-  oil: { name: 'Gall oil', icon: 'potion', type: 'use', buff: 'oil', made: true, desc: 'Wipe it down the edge. For a while your weapon bites a third deeper.' },
-  barktonic: { name: 'Ironbark tonic', icon: 'potion', type: 'use', buff: 'bark', made: true, desc: 'Your skin goes hard and grey for a while. Armour +4.' },
-});
-Object.assign(ITEMS, {
-  arrow: { name: 'Arrows', icon: 'arrow', type: 'ammo', desc: 'Ash shafts, goose fletching. A bow is a stick without them.' },
-  bolt: { name: 'Bolts', icon: 'arrow', type: 'ammo', desc: 'Short, heavy, iron-headed. For a crossbow.' },
-  huntbow: { name: 'Hunting bow', icon: 'bow', type: 'weapon', cls: 'bow', dmg: 10, reach: 15, desc: 'Garrick\'s spare. Quick to draw. A foe that has not seen you takes the arrow far worse.' },
-  crossbow: { name: 'Guard\'s crossbow', icon: 'bow', type: 'weapon', cls: 'xbow', dmg: 24, reach: 15, desc: 'Slow to span, and the bolt goes through a raised guard as if it were not there.' },
-  hornbow: { name: 'Horn bow', icon: 'bow', type: 'weapon', cls: 'bow', dmg: 17, reach: 15, made: true, desc: 'Ash backed with boar tusk and strung with spider silk. It outshoots anything Garrick owns.' },
-  warbow: { name: 'Bone-backed warbow', icon: 'bow', type: 'weapon', cls: 'bow', dmg: 25, reach: 15, made: true, desc: 'It takes a grown back to draw. The dead helped make it and do not like facing it.' },
-  arbalest: { name: 'Grey steel arbalest', icon: 'bow', type: 'weapon', cls: 'xbow', dmg: 40, reach: 15, made: true, desc: 'A steel prod on an ash tiller. One bolt, and the matter is usually closed.' },
-});
-Object.assign(ITEMS, {
-  cap: { name: 'Leather cap', icon: 'helm', type: 'head', def: 1, wear: { head: 'helm', metal: '#6a4a30', helmStyle: 'cap' }, desc: 'Boiled leather. It has turned one blow already, by the look of it.' },
-  kettle: { name: 'Kettle helm', icon: 'helm', type: 'head', def: 2, wear: { head: 'helm', metal: '#8a8f98', helmStyle: 'kettle' }, desc: 'A guard\'s iron hat with a wide brim. Arrows and rain run off it.' },
-  wolfhood: { name: 'Wolf-skull hood', icon: 'helm', type: 'head', def: 2, made: true, wear: { head: 'hood', hair: '#6e6e7a', helmStyle: 'wolf' }, desc: 'The pelt, the skull, the teeth. The pack looks twice before it comes at you.' },
-  ironhelm: { name: 'Fen-iron helm', icon: 'helm', type: 'head', def: 3, made: true, wear: { head: 'helm', metal: '#7a7a84' }, desc: 'A plain nasal helm, hammered out of your own bars.' },
-  greathelm: { name: 'Grey steel great helm', icon: 'helm', type: 'head', def: 4, made: true, wear: { head: 'helm', metal: '#a8b8c8', helmStyle: 'great' }, desc: 'A steel bucket with a slit to see by. Nothing much gets in.' },
-  shellhelm: { name: 'Crab-crest helm', icon: 'helm', type: 'head', def: 5, made: true, wear: { head: 'helm', metal: '#b06a5a', helmStyle: 'great' }, desc: 'Reef plate over steel. It looks like something that crawled out of the sea, which is fair.' },
-});
-export const BUFFS = { oil: { name: 'GALL OIL', dur: 100 }, bark: { name: 'IRONBARK', dur: 100 } };
-export const TRADES = {
-  smith: { name: 'SMITHING', place: 'THE ANVIL', verb: 'FORGE', who: 'Hedda the smith' },
-  tanner: { name: 'TANNING', place: 'THE DRYING RACK', verb: 'MAKE', who: 'Garrick, on the shore' },
-  alch: { name: 'ALCHEMY', place: 'THE CAULDRON', verb: 'BREW', who: 'Mirna, in the Wolfwood' },
+const NUM = ['ONE', 'TWO', 'THREE', 'FOUR', 'FIVE', 'SIX', 'SEVEN', 'EIGHT', 'NINE', 'TEN', 'ELEVEN', 'TWELVE'];
+export const headOf = (id) => CH[id].head || 'CHAPTER ' + NUM[idx(id)];
+export const snowOf = (G) => { const C = CH[G.ch]; return C.snowOf ? C.snowOf(G) : C.snow; };
+export const ENDINGS = {
+  free: (G) => [
+    'THE SENN OF THE SCHOENALP LOSES THE ONE THING HE NEVER HAD TO HERD: AN ENDING.',
+    'ALL DOWN THE VALLEY THE BELLED STOP WHERE THEY STAND,', 'AND THE BELLS AT THEIR THROATS GO QUIET ONE BY ONE.',
+    G.f.wight === 'sworn' ? 'IN THE CRYPT OF SAINT JODER A DEAD MONK LETS GO OF A ROPE.' : 'UNDER THE ABBEY, NOTHING STIRS.',
+    '', 'HE MADE YOU TO BE THE THING THAT COULD NOT FREEZE. HE FORGOT THAT STRAW BURNS.'],
+  crowned: () => [
+    'YOU TAKE THE BELL FROM HIS HAND, AND HE SIGHS LIKE A MAN SETTING DOWN A YOKE.',
+    'THE ICE ABOVE YOU GROANS, AND BEGINS TO WALK AGAIN.', 'YOU DO NOT FEEL THE COLD. YOU NEVER DID.', '', 'COME, THEN. THERE IS A HERD TO BRING HOME.'],
 };
-export const RANKS = ['', 'APPRENTICE', 'JOURNEYMAN', 'MASTER'];
-export const RANK_AT = [0, 0, 6, 16];
-// [trade, rank needed, makes, how many, materials, skill gained]
-export const RECIPES = [
-  ['smith', 1, 'ingot', 1, { ore: 2, coal: 1 }, 1],
-  ['smith', 1, 'falchion', 1, { ingot: 3, wood: 1, pelt: 1 }, 3],
-  ['smith', 1, 'fang', 1, { ingot: 1, tusk: 1 }, 2],
-  ['smith', 1, 'tuskspear', 1, { ingot: 1, wood: 2, tusk: 2 }, 3],
-  ['smith', 1, 'bonemace', 1, { ingot: 1, wood: 2, bone: 3 }, 3],
-  ['smith', 1, 'arrow', 12, { ingot: 1, wood: 1 }, 1],
-  ['smith', 1, 'bolt', 10, { ingot: 1, wood: 1 }, 1],
-  ['smith', 2, 'arbalest', 1, { steel: 2, wood: 2, silk: 2 }, 4],
-  ['smith', 1, 'ironhelm', 1, { ingot: 2, pelt: 1 }, 3],
-  ['smith', 2, 'greathelm', 1, { steel: 3, cured: 1 }, 4],
-  ['smith', 2, 'steel', 1, { ingot: 2, coal: 1, saltiron: 1 }, 2],
-  ['smith', 2, 'longsword', 1, { steel: 3, wood: 1, cured: 1 }, 4],
-  ['smith', 2, 'bearded', 1, { steel: 3, wood: 2, cured: 1 }, 4],
-  ['smith', 2, 'reefpike', 1, { steel: 2, wood: 2, shell: 2 }, 4],
-  ['smith', 2, 'needle', 1, { steel: 1, silk: 3, gland: 1 }, 4],
-  ['smith', 2, 'gravehammer', 1, { steel: 2, wood: 1, bone: 4 }, 4],
-  ['smith', 3, 'ghostblade', 1, { steel: 4, dust: 5, bone: 3 }, 5],
-  ['smith', 3, 'blackaxe', 1, { steel: 5, wood: 2, tusk: 3, cured: 2 }, 5],
-  ['smith', 3, 'tidelance', 1, { steel: 4, wood: 2, shell: 4, saltiron: 2 }, 5],
-  ['tanner', 1, 'cured', 1, { pelt: 2 }, 2],
-  ['tanner', 1, 'cured', 2, { hide: 1 }, 2, 'From boar hide'],
-  ['tanner', 1, 'wolfcoat', 1, { cured: 2, pelt: 2 }, 3],
-  ['tanner', 1, 'hornbow', 1, { wood: 2, tusk: 2, silk: 1 }, 3],
-  ['tanner', 2, 'warbow', 1, { wood: 3, cured: 2, silk: 3, bone: 3 }, 5],
-  ['tanner', 1, 'wolfhood', 1, { pelt: 2, bone: 1 }, 3],
-  ['tanner', 3, 'shellhelm', 1, { shell: 4, steel: 1, cured: 1 }, 5],
-  ['tanner', 2, 'brigandine', 1, { cured: 4, ingot: 2, tusk: 2 }, 6],
-  ['tanner', 3, 'shellmail', 1, { cured: 4, shell: 6, steel: 2 }, 6],
-  ['alch', 1, 'poultice', 1, { herb: 3 }, 2],
-  ['alch', 1, 'draught', 1, { herb: 2, gland: 1 }, 2],
-  ['alch', 2, 'oil', 1, { gland: 1, silk: 1 }, 3],
-  ['alch', 2, 'elixir', 1, { herb: 2, gland: 1, dust: 1 }, 4],
-  ['alch', 3, 'barktonic', 1, { herb: 2, shell: 2, bone: 1 }, 4],
-];
-function trade(t, cost, who, line) {
-  return { id: 'trade_' + t, label: `Teach me your trade. (${TRADES[t].name[0] + TRADES[t].name.slice(1).toLowerCase()}, ${cost} gold)`, cond: (G) => !G.p.craft[t],
-    say: (G) => (G.inv.gold >= cost ? [[who, line]] : [[who, 'A trade is worth more than you are carrying. Come back with coin.']]),
-    then: (G, A) => { if (G.inv.gold >= cost) { A.take('gold', cost); A.trade(t); } } };
+export const SHUN = 'They will not look at you. When you move, they hear a bell.';
+
+// ---------------------------------------------------------------- gates: every way in has to be earned
+GATE.village = (G) => !!G.f.entered && G.f.night !== 'on';
+GATE.town = (G) => (since(G, 'vogt') ? true : !!G.f.pass);
+GATE.hoch = (G) => (since(G, 'vogt') ? !!G.f.inHoch2 : !!G.f.hoch);
+GATE.grate = (G) => !!G.f.grate;
+GATE.toll = (G) => !!(G.f.toll || G.dead.steer || G.f.war_bandit);
+GATE.drift = (G) => since(G, 'straw') || !!G.f.driftOpen;
+GATE.firn = (G) => !!G.f.firnOpen;
+
+// ---------------------------------------------------------------- the long night: what it will be, given what was made ready
+export function nightPlan(G) {
+  const more = G.f.stayBell ? [] : ['drowned', 'drowned'];   // nobody is calling them away
+  const waves = [
+    { say: 'BELLS ON THE ALP ROAD. THEY ARE COMING DOWN.', foes: ['drowned', 'drowned', 'drowned', 'drowned', ...more] },
+    { say: 'THE BANNWALD EMPTIES', foes: ['drowned', 'drowned', 'skeleton', 'skeleton', 'ghoul', ...more] },
+    { say: 'THE OLD DEAD OF THE BATTLEFIELD HAVE HEARD THE BELLS', foes: ['knight', 'ghoul', 'ghoul', 'bonebow', 'skeleton', ...more] },
+  ];
+  if (!G.f.staySalt) waves.splice(1, 0, { say: 'NOTHING ON THE ROAD TURNS THEM. MORE COME.', foes: ['drowned', 'drowned', 'drowned', 'ghoul', ...more] });
+  if (!G.f.stayGate) waves.splice(waves.length - 1, 0, { say: 'THE GATE IS GIVING. THEY CAN HEAR IT.', foes: ['drowned', 'drowned', 'drowned', 'ghoul', 'skeleton', 'skeleton'] });
+  waves.push({ say: 'THE SENN\'S OWN DROVER WALKS BEHIND THE HERD', foes: ['marshal', 'knight', 'bonebow'] });
+  const BOWS = { toll: ['archer', 'bandit', 'archer'], knappen: ['knappe', 'knappin', 'knappe'], saumer: ['saumer', 'saumerin', 'saumer'], ringers: ['monk', 'monk', 'sister'] };
+  return {
+    waves,
+    // through the gap somebody cleared, and round behind you
+    flank: G.f.traitor === 'zilla' ? null : { say: 'THE SOUTH GAP IS OPEN. THEY ARE BEHIND YOU.', foes: ['ghoul', 'ghoul', 'drowned', 'drowned'] },
+    archers: ['garrick', ...(G.f.stayJost ? ['man'] : []), ...(BOWS[G.f.stayBows] || [])],
+    salt: !!G.f.staySalt, bell: !!G.f.stayBell,
+  };
 }
-function station(t, label, who, line) {
-  return { id: 'work_' + t, label, cond: (G) => G.p.craft[t], end: true, say: [[who, line]], then: (G, A) => A.craft(t) };
-}
-function stock(item, price, who, n = 3) {
-  return { id: 'stock_' + item, label: `Buy: ${ITEMS[item].name} x${n} (${price} gold)`,
-    say: (G) => (G.inv.gold >= price ? [[who, 'There. Keep it dry.']] : [[who, 'Come back when your purse is heavier.']]),
-    then: (G, A) => { if (G.inv.gold >= price) { A.take('gold', price); A.give(item, n); } } };
-}
-NPCS.garrick.topics.push(
-  trade('tanner', 25, 'Garrick', 'Scrape it, stretch it, smoke it. Two wolf pelts make one good piece; a boar hide makes two. Sew it tight and it will stop teeth a bought jerkin will not.'),
-  station('tanner', 'Let me use your drying rack.', 'Garrick', 'Go on. Scrape away from yourself.'),
-  sell('huntbow', 40, 'Garrick'), stock('arrow', 10, 'Garrick', 10),
-);
-NPCS.hedda.topics.unshift(
-      trade('smith', 25, 'Hedda', 'Then stop looking at the blades and look at the fire. Bog iron comes out of the fen in rusty lumps; two lumps and a scoop of charcoal make one bar. Ruin a few. Everyone does.'),
-      station('smith', 'Let me work at your anvil.', 'Hedda', 'Mind the tongs. They are older than you.'),
-      stock('coal', 12, 'Hedda'), sell('kettle', 80, 'Hedda'), stock('bolt', 14, 'Hedda', 8), sell('crossbow', 130, 'Hedda'),
-);
-NPCS.mirna.topics.unshift(
-      trade('alch', 25, 'Mirna', 'Roots mend. Glands burn. The pale ash the corpse-lights leave will do either, depending on what you boil it with. Stir sunwise, and do not taste as you go.'),
-      station('alch', 'May I use your cauldron?', 'Mirna', 'Use it. Do not look into it.'),
-);
-NPCS.ysra.topics.unshift(sell('cap', 25, 'Ysra'));

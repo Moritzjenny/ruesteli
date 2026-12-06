@@ -10,9 +10,9 @@ const KEYMAP = {
   KeyQ: 'potion', KeyH: 'potion',
   Tab: 'menu', KeyI: 'menu',
   Escape: 'back', Backspace: 'back',
-  KeyM: 'mute', KeyN: 'new', KeyV: 'voice',
+  KeyM: 'mute', KeyN: 'new', KeyV: 'voice', KeyR: 'skill', KeyT: 'skill',
 };
-const PADMAP = { 0: 'act', 1: 'roll', 2: 'use', 3: 'potion', 4: 'block', 5: 'block', 6: 'block', 7: 'act', 8: 'back', 9: 'menu', 12: 'up', 13: 'down', 14: 'left', 15: 'right' };
+const PADMAP = { 0: 'act', 1: 'roll', 2: 'use', 3: 'potion', 4: 'skill', 5: 'block', 6: 'block', 7: 'act', 8: 'back', 9: 'menu', 12: 'up', 13: 'down', 14: 'left', 15: 'right' };
 
 const held = new Map(); // action -> number of sources holding it
 const hits = new Set();

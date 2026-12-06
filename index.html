@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#07060a">
-  <title>Rüesteli</title>
+  <title>Ruesteli</title>
   <style>
     html, body { margin: 0; height: 100%; background: #07060a; overflow: hidden; }
     body { display: flex; align-items: center; justify-content: center; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
@@ -44,9 +44,17 @@
   </div>
   <div class="top touch-only">
     <button data-k="menu">MENU</button>
-    <button data-k="voice">VOICE</button>
+    <button data-k="skill">SKILL</button>
     <button data-k="mute">♪</button>
   </div>
+  <pre id="err" style="display:none;position:fixed;inset:0;margin:0;padding:16px;background:#07060a;color:#e8a0a0;font:12px monospace;white-space:pre-wrap;z-index:9;overflow:auto"></pre>
+  <script>
+    // nothing fails silently: whatever stops the game is written on the screen
+    const showErr = (m) => { const e = document.getElementById('err'); e.style.display = 'block'; e.textContent += 'RUESTELI STOPPED:\n' + m + '\n\nOpened as: ' + location.href + '\n\n'; };
+    addEventListener('error', (e) => showErr((e.message || 'a file failed to load') + (e.filename ? '\n' + e.filename + ':' + e.lineno : (e.target && e.target.src ? ' ' + e.target.src : ''))), true);
+    addEventListener('unhandledrejection', (e) => showErr(String(e.reason && e.reason.stack || e.reason)));
+    if (location.protocol === 'file:') showErr('The game is made of modules, and browsers will not load modules from a file:// address.\nServe the folder instead:  python3 -m http.server 8765   then open  http://127.0.0.1:8765/');
+  </script>
   <script type="module" src="main.js"></script>
   <!-- build __VERSION__ -->
 </body>
